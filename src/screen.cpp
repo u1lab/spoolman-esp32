@@ -92,10 +92,11 @@ static void drawIdle(const string &ip, int spools, int shift) {
     text("Spoolman", 150 + shift, FONT_34, ACCENT);
     if (ip.empty())
         return text(tr("Connecting…", "Łączę z Wi-Fi…"), 204 + shift, FONT_24, DIM);
-    text(ip, 204 + shift, FONT_24, INK);
-    text(string(tr("Spools: ", "Szpule: ")) + std::to_string(spools), 240 + shift, FONT_24, DIM);
-    text(tr("Hold your phone", "Przyłóż telefon"), 292 + shift, FONT_24, DIM);
-    text(tr("to a spool", "do szpuli"), 322 + shift, FONT_24, DIM);
+    text("spoolman.local", 200 + shift, FONT_24, INK);
+    text(ip, 232 + shift, FONT_24, INK);
+    text(string(tr("Spools: ", "Szpule: ")) + std::to_string(spools), 268 + shift, FONT_24, DIM);
+    text(tr("Hold your phone", "Przyłóż telefon"), 316 + shift, FONT_24, DIM);
+    text(tr("to a spool", "do szpuli"), 346 + shift, FONT_24, DIM);
 }
 string screenPng() {
     std::lock_guard<std::mutex> l(drawing);
