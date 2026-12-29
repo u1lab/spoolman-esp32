@@ -279,6 +279,10 @@ static bool handle(int s) {
         setup(s, method, path, body);
         return false;
     }
+    if (method == "GET" && !path.compare(0, 7, "/spool/") && path.size() > 7 && path.size() < 16 && path.find_first_not_of("0123456789", 7) == path.npos) {
+        reply(s, 302, "", "text/plain", ("Location: /spool/show/" + path.substr(7) + "\r\n").c_str()); // short address, already written to some tags
+        return false;
+    }
     if (path == "/nfc" || !path.compare(0, 5, "/nfc/") || (path == "/spool" && method == "POST")) {
         nfc(s, method, path, query, body);
         return false;

@@ -1,31 +1,34 @@
 # Spoolman on ESP32
 
-[Spoolman](https://github.com/Donkie/Spoolman) running entirely on one small ESP32-S3 board. The board is the server: no computer, no Raspberry Pi, no Docker, no cloud account.
+**Version 0.1.1** · [Polski opis](#po-polsku)
 
-> Unofficial community port. Not affiliated with or endorsed by the Spoolman project. Please report problems with this port here, not to Spoolman.
+[Spoolman](https://github.com/Donkie/Spoolman) on one small ESP32-S3 board. The board is the server: no computer, no Docker, no cloud.
 
-**[Polski opis poniżej](#po-polsku)**
+![Spoolman served by the board](docs/web.png)
 
-## What you get
+- The original Spoolman 0.27.1 web page, in all its languages.
+- The same API at `/api/v1`, rewritten in C++, with live updates.
+- The SpoolmanDB filament catalogue works offline.
+- Scan a spool with your phone and see it on the optional screen.
 
-- The original Spoolman 0.27.1 web client, with all its languages (Polish included). It follows your browser language and you can change it in the settings.
-- The same REST API at `/api/v1` with live updates over websocket, so programs that talk to Spoolman can use the address of the board. The API was rewritten in C++; the original server is Python.
-- The SpoolmanDB filament catalogue, stored on the board and available offline.
-- Your data stays on the board. Its only traffic to the internet is setting the clock (NTP).
+![Optional screen](docs/screens.png)
+
+**Credits:** Spoolman is made by [Daniel Hultgren (Donkie)](https://github.com/Donkie) and released under the MIT licence. The ESP32 version and its server are made by U1LAB.
+
+> Unofficial community port, not affiliated with or endorsed by the Spoolman project. Please report problems with this port here, not to Spoolman.
 
 ## Hardware
 
-An ESP32-S3 **with 16 MB of flash and 8 MB of octal PSRAM** (often sold as "N16R8"). ESP8266 boards (Wemos D1, NodeMCU) are too small.
+| Board | File |
+| --- | --- |
+| ESP32-S3 with 16 MB flash and 8 MB PSRAM ("N16R8"), no screen | `spoolman-esp32-s3-n16r8.bin` |
+| Waveshare ESP32-S3-Touch-AMOLED-1.8, with screen | `spoolman-waveshare-amoled-18.bin` |
 
-**With a screen (optional):** the Waveshare ESP32-S3-Touch-AMOLED-1.8 uses `spoolman-waveshare-amoled-18.bin`. It shows the scanned spool, its colour and the grams left.
-
-## NFC tags with a phone
-
-An app that sends the content of a tag to a web address (for example Simply NFC) can use `http://ADDRESS-OF-THE-BOARD/nfc`. A known spool appears on the screen. For a new tag, open the same address in a browser and choose the spool it belongs to, or add a new one (OpenSpool tags describe themselves). The tag is only read, nothing is written to it.
+Tested on the Waveshare board. The N16R8 file is the same program without the screen; it has not been tried on a separate board yet. ESP8266 boards (Wemos D1, NodeMCU) are too small.
 
 ## Installation
 
-1. Download `spoolman-esp32-s3-n16r8.bin` from **Releases**.
+1. Download the file for your board from **Releases**.
 2. Connect the board over USB and write the file at address `0x0`:
 
    ```
@@ -40,6 +43,10 @@ An app that sends the content of a tag to a web address (for example Simply NFC)
 If the home network is gone for two minutes, the setup network appears again.
 
 To build it yourself, install [PlatformIO](https://platformio.org) and run `pio run -e esp32-s3-n16r8 -t upload`. This way of updating keeps the saved spools.
+
+## NFC tags with a phone
+
+An app that sends the content of a tag to a web address (for example Simply NFC) can use `http://spoolman.local/nfc`. A known spool appears on the screen. For a new tag, open the same address in a browser and choose its spool or add a new one. The board only reads what the phone sends; it does not write to the tag.
 
 ## Good to know
 
@@ -70,25 +77,17 @@ MIT. Spoolman is (c) 2023 Daniel Hultgren, SpoolmanDB is (c) 2024 Donkie, both M
 
 ## Po polsku
 
-Spoolman działający w całości na jednej małej płytce ESP32-S3. Płytka sama jest serwerem: bez komputera, Raspberry Pi, Dockera i konta w chmurze.
+[Spoolman](https://github.com/Donkie/Spoolman) na jednej małej płytce ESP32-S3. Płytka sama jest serwerem: bez komputera, Dockera i chmury. Strona i API są takie jak w Spoolmanie 0.27.1, po polsku też.
 
-> Nieoficjalna wersja zrobiona przez społeczność. Niezależna od projektu Spoolman i przez niego niezatwierdzona. Problemy z tą wersją zgłaszaj tutaj.
+**Autorzy:** Spoolmana stworzył Daniel Hultgren (Donkie), licencja MIT. Wersję na ESP32 i jej serwer zrobił U1LAB.
 
-- Oryginalna strona Spoolmana 0.27.1. Po polsku otworzy się sama, jeśli przeglądarka jest po polsku; język można też zmienić w ustawieniach.
-- To samo API pod `/api/v1`, więc programy znające Spoolmana mogą używać adresu płytki.
-- Katalog filamentów jest na płytce i działa bez internetu.
+> Nieoficjalna wersja społeczności, niezależna od projektu Spoolman i przez niego niezatwierdzona. Problemy z nią zgłaszaj tutaj.
 
-**Instalacja**
-
-1. Pobierz z **Releases** plik `spoolman-esp32-s3-n16r8.bin`. Potrzebny jest ESP32-S3 z 16 MB pamięci flash i 8 MB PSRAM (N16R8).
-2. Podłącz płytkę przez USB i wgraj plik poleceniem podanym wyżej. To zastępuje poprzedni program. Przed aktualizacją pobierz kopię szpul ze strony `/backup`.
+1. Pobierz z **Releases** plik dla swojej płytki (tabela wyżej).
+2. Podłącz płytkę przez USB i wgraj plik poleceniem podanym wyżej. To zastępuje poprzedni program i szpule, więc przed aktualizacją pobierz kopię ze strony `/backup`.
 3. Połącz telefon z Wi-Fi `Spoolman-ESP32`, hasło `spoolman`. Jeśli strona nie otworzy się sama, wpisz `http://192.168.4.1`.
-4. Wybierz domową sieć. Strona pokaże nowy adres, zwykle działa też `http://spoolman.local`.
+4. Wybierz domową sieć. Potem otwórz `http://spoolman.local`.
 
-**Tagi NFC telefonem:** w aplikacji, która wysyła treść tagu (np. Simply NFC), wpisz `http://ADRES-PŁYTKI/nfc`. Znana szpula pokaże się na ekranie płytki Waveshare AMOLED 1.8. Przy nowym tagu otwórz ten sam adres w przeglądarce i wskaż szpulę albo dodaj nową. Tag jest tylko czytany.
+**Tagi NFC telefonem:** w aplikacji, która wysyła treść tagu (np. Simply NFC), wpisz `http://spoolman.local/nfc`. Znana szpula pokaże się na ekranie, nową dodasz pod tym samym adresem w przeglądarce.
 
-**Warto wiedzieć**
-
-- Nie ma hasła, tak jak w oryginale: każdy w domowej sieci może zmieniać szpule. Nie wystawiaj tego do internetu.
-- Skaner QR na stronie nie działa, bo przeglądarki dają dostęp do aparatu tylko przez HTTPS. Użyj zwykłego aparatu w telefonie.
-- Nie ma automatycznych kopii. Pod adresem `http://spoolman.local/backup` pobierzesz wszystkie szpule do pliku albo je przywrócisz, także przed wgraniem nowej wersji.
+**Warto wiedzieć:** nie ma hasła, tak jak w oryginale, więc nie wystawiaj tego do internetu. Skaner QR na stronie nie działa, bo przeglądarki wymagają do niego HTTPS. Kopie nie robią się same: pobierz je ze strony `/backup`.

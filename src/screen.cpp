@@ -7,7 +7,7 @@
 #include <math.h>
 #include <mutex>
 extern "C" {
-extern const unsigned char FONT_24[], FONT_34[], FONT_76[];
+extern const unsigned char FONT_18[], FONT_24[], FONT_34[], FONT_76[];
 }
 using std::string;
 static constexpr int W = 368, H = 448;
@@ -89,14 +89,22 @@ static void drawIdle(const string &ip, int spools, int shift) {
         text("192.168.4.1", 410, FONT_24, DIM);
         return;
     }
-    text("Spoolman", 150 + shift, FONT_34, ACCENT);
+    text("Spoolman", 86 + shift, FONT_34, ACCENT);
     if (ip.empty())
-        return text(tr("Connecting…", "Łączę z Wi-Fi…"), 204 + shift, FONT_24, DIM);
-    text("spoolman.local", 200 + shift, FONT_24, INK);
-    text(ip, 232 + shift, FONT_24, INK);
-    text(string(tr("Spools: ", "Szpule: ")) + std::to_string(spools), 268 + shift, FONT_24, DIM);
-    text(tr("Hold your phone", "Przyłóż telefon"), 316 + shift, FONT_24, DIM);
-    text(tr("to a spool", "do szpuli"), 346 + shift, FONT_24, DIM);
+        text(tr("Connecting…", "Łączę z Wi-Fi…"), 150 + shift, FONT_24, DIM);
+    else {
+        text("spoolman.local", 134 + shift, FONT_24, INK);
+        text(ip, 166 + shift, FONT_24, INK);
+        text(string(tr("Spools: ", "Szpule: ")) + std::to_string(spools), 202 + shift, FONT_24, DIM);
+        text(tr("Hold your phone", "Przyłóż telefon"), 246 + shift, FONT_24, DIM);
+        text(tr("to a spool", "do szpuli"), 274 + shift, FONT_24, DIM);
+    }
+    // credits: who made Spoolman and who made this port
+    c->drawFastHLine(84, 312 + shift, W - 168, c->color24to16(0x444444));
+    text(tr("Spoolman by Daniel Hultgren", "Autor Spoolmana: Daniel Hultgren"), 334 + shift, FONT_18, DIM);
+    text(tr("MIT licence", "licencja MIT"), 357 + shift, FONT_18, DIM);
+    text(tr("ESP32 version and server: U1LAB", "Wersja na ESP32 i serwer: U1LAB"), 380 + shift, FONT_18, ACCENT);
+    text("v" PORT_VERSION, 403 + shift, FONT_18, DIM);
 }
 string screenPng() {
     std::lock_guard<std::mutex> l(drawing);
@@ -224,11 +232,11 @@ void screenStart() { // tests: draws every screen to PNG files
     a.id = 12;
     a.vendor = "Rosa3D";
     a.material = "PETG";
-    a.name = "Zielony żółwik ćmy i jeszcze dłużej";
+    a.name = "Jungle Green, a long filament name";
     a.color = "1B8A3C";
     a.left = 640;
     a.total = 1000;
-    a.location = "Półka A";
+    a.location = "Shelf A";
     b.described = true;
     b.vendor = "Polymaker";
     b.material = "PLA";

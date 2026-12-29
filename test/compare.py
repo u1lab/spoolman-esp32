@@ -84,6 +84,8 @@ try:
     y=tag(T)[1]; check('the same tag now finds the spool',y['id']>0 and y['vendor']=='Zażółć <b>' and y['left']==750)
     sid=A('/spool')[1][0]['id']; x=tag('https://example.com/abc')[1]; check('unknown link is new',x['nr'] and x['id']==0 and not x['described']); check('linked to a spool',web('/nfc/link',json.dumps(dict(nr=x['nr'],id=sid)).encode())[0]==200 and tag('https://example.com/abc')[1]['id']==sid)
     import hashlib; check('tag number is SHA-256 of the content',all(hashlib.sha256(q.encode()).hexdigest()[:16].upper()==(tag(q),json.loads(web('/nfc/state')[1])['uid'])[1] for q in ('abc','x'*55,'y'*64,'zażółć '*40+'k')))
+    w5=web(f'/api/v1/spool/{sid}/tag',json.dumps(dict(uid='04AABBCCDDEEFF')).encode()); check('number of the tag from an app',w5[0]==201 and tag('{"uid":"04:aa:bb:cc:dd:ee:ff"}')[1]['id']==sid and tag('{"uid":"04112233"}')[1]['id']==0)
+    o=r.urlopen(ADR+'/spool/5'); check('short address opens the spool',o.url.endswith('/spool/show/5') and o.status==200)
     check('older address works',tag('content=web%2Bspoolman%3As-'+str(sid),'/spool?t=abc')[1]['id']==sid); check('missing spool refused',web('/nfc/link',json.dumps(dict(nr=json.loads(web('/nfc/state')[1])['nr'],id=9999)).encode())[0]==400); check('nfc page',b'nfc/state' in web('/nfc')[1])
     b1=[A(q) for q in ('/spool?allow_archived=true','/filament','/vendor','/setting/')]
     bk=r.urlopen(ADR+'/backup.json').read(); st=[nor(x[1]) for x in b1]

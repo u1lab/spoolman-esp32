@@ -136,10 +136,18 @@ string nfcScan(const string &body) {
     NfcCard c;
     JsonDocument tag;
     const size_t a = t.find('{'), b = t.rfind('}');
-    c.described =
-        a != t.npos && b != t.npos && b > a && !deserializeJson(tag, t.substr(a, b - a + 1)) && !strcmp(tag["protocol"] | "", "openspool");
+    const bool json = a != t.npos && b != t.npos && b > a && !deserializeJson(tag, t.substr(a, b - a + 1));
+    c.described = json && !strcmp(tag["protocol"] | "", "openspool");
     // the content names the tag, so any tag works, also one with only a link or a text on it
     c.uid = fingerprint(c.described ? t.substr(a, b - a + 1) : t);
+    if (json) { // an app that knows the number of the tag sends it as "uid"
+        string n;
+        for (const char *p = tag["uid"] | ""; *p; p++)
+            if (isxdigit((uint8_t)*p))
+                n += toupper((uint8_t)*p);
+        if (n.size() >= 8 && n.size() <= 32 && n.size() % 2 == 0)
+            c.uid = n;
+    }
 
     JsonDocument d;
     bool known = api("GET", "/spool", "allow_archived=true&tag=" + c.uid, d) && d.size();
