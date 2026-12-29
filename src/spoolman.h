@@ -15,8 +15,10 @@ SpOdp spoolman(const std::string &method, const std::string &path /* after /api/
 struct SpZdarzenie {
     std::string zasob, tresc;
     int id;
+    std::string reader; // tag scans only
 }; // change event for websockets: resource, JSON, id
 std::vector<SpZdarzenie> spoolmanZdarzenia(); // events since the previous call
+extern std::string spoolmanClient; // address of the device that asks, names a tag reader that sends no id
 void spoolmanStart();
 std::string spoolmanBackup();                    // the whole database as JSON
 bool spoolmanRestore(const std::string &backup); // false = not a backup, nothing was changed

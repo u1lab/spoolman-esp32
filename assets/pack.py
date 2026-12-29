@@ -1,5 +1,5 @@
 """Packs the original Spoolman web client (release 0.27.1) and the SpoolmanDB catalogue into src/spoolman_data.c.
-The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, and "Report an issue" points to this port."""
+The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, "Report an issue" points to this port, and a button "Write to tag" is added."""
 import gzip,json,os,re,zlib
 K=os.path.dirname(os.path.abspath(__file__))+"/";B=K+"build/";T={"html":"text/html; charset=utf-8","js":"text/javascript; charset=utf-8","css":"text/css; charset=utf-8","json":"application/json","png":"image/png","svg":"image/svg+xml","webmanifest":"application/manifest+json"}
 pl=[]
@@ -10,6 +10,7 @@ for d,_,f in os.walk(B):
         if s.endswith(".js"):b=b.replace(b"github.com/Donkie/Spoolman/issues",b"github.com/u1lab/spoolman-esp32/issues")      # problems with this port belong here
         if s.endswith(".html"):
             t=b.decode();t=re.sub(r'<link\s[^>]*fonts\.(googleapis|gstatic)[^>]*>','',t,flags=re.S);assert "googleapis" not in t
+            assert t.count("</body>")==1;t=t.replace("</body>",'<script src="/nfc/tag.js" defer></script></body>')      # button "Write to tag"
             b=t.encode()
         pl.append((s,T[s.rsplit(".",1)[1]],gzip.compress(b,9,mtime=0)))
 pl.append(("LICENSE.txt","text/plain; charset=utf-8",gzip.compress(open(K+"LICENSE-Spoolman.txt","rb").read(),9,mtime=0)))

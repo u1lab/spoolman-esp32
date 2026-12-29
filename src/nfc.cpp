@@ -278,3 +278,54 @@ string nfcAdd(uint32_t nr) {
         return "Could not save";
     return nfcLink(nr, d["id"]);
 }
+
+// ---- a spool chosen in the web page, waiting for a phone to write it ----
+static NfcWrite job;
+static uint32_t jobSince = 0;
+NfcWrite nfcWrite() {
+    Lock l(mN);
+    if (job.nr && sys::ms() - jobSince > (job.done ? 30000u : 180000u))
+        job = NfcWrite();
+    return job;
+}
+string nfcWriteStart(int spool) {
+    Lock l(mN);
+    if (!spool) {
+        job = NfcWrite();
+        return "";
+    }
+    const string e = show(spool, "");
+    if (!e.empty())
+        return e;
+    job.nr = ++counter;
+    job.id = spool;
+    job.done = false;
+    jobSince = sys::ms();
+    return "";
+}
+string nfcWritten(uint32_t nr, const string &tag) {
+    Lock l(mN);
+    if (!nr || nfcWrite().nr != nr || job.done)
+        return "Choose the spool again";
+    string uid;
+    for (char ch : tag)
+        if (isxdigit((uint8_t)ch))
+            uid += toupper((uint8_t)ch);
+    if (uid.size() < 8 || uid.size() > 32 || uid.size() % 2)
+        return "Not a tag number";
+    const string to = "/spool/" + std::to_string(job.id);
+    JsonDocument d, q, x;
+    if (!api("GET", to, "", d))
+        return "No such spool";
+    for (const char *k : {"spool", "filament"}) // a tag names one thing: take it away from the previous one
+        if (api("GET", string("/") + k, "allow_archived=true&tag=" + uid, d))
+            for (JsonVariantConst z : d.as<JsonArrayConst>())
+                if (*k == 'f' || (z["id"] | 0) != job.id)
+                    spoolman("DELETE", string("/") + k + "/" + std::to_string(z["id"] | 0) + "/tag/" + uid, "", "");
+    q["uid"] = uid;
+    if (!api("POST", to + "/tag", "", x, &q))
+        return "Could not link the tag";
+    job.done = true;
+    jobSince = sys::ms();
+    return show(job.id, uid);
+}

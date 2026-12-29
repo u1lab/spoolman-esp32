@@ -188,7 +188,7 @@ static void zdarzenie(const char *typ, const char *t, O w) {
     d["resource"] = t;
     d["date"] = teraz();
     ksztalt(t, w, d["payload"].to<O>());
-    SpZdarzenie z{t, "", w["id"] | 0};
+    SpZdarzenie z{t, "", w["id"] | 0, ""};
     serializeJson(d, z.tresc);
     if (zdarz.size() > 60)
         zdarz.erase(zdarz.begin());
@@ -695,12 +695,18 @@ static void sortuj(std::vector<T> &l, const std::vector<Sort> &so, std::function
 static string normUid(const string &t) {
     string o;
     for (char c : t)
-        if (isxdigit((uint8_t)c))
-            o += toupper(c);
-        else if (!strchr(":- ", c))
-            throw Zle{400, "\"" + t + "\" is not a valid tag UID. A UID must be hexadecimal."};
+        if (!strchr(":_.- \t\r\n", c))
+            o += toupper((uint8_t)c);
+    if (!o.compare(0, 2, "0X"))
+        o.erase(0, 2);
     if (o.empty())
+        throw Zle{400, "A tag UID must not be empty."};
+    if (o.find_first_not_of("0123456789ABCDEF") != o.npos)
         throw Zle{400, "\"" + t + "\" is not a valid tag UID. A UID must be hexadecimal."};
+    if (o.size() > 64)
+        throw Zle{400, "A tag UID can be at most 64 hex characters."};
+    if (o.size() % 2)
+        throw Zle{400, "A tag UID must contain a whole number of bytes (an even number of hex characters)."};
     return o;
 }
 static bool maTag(WC d, const string &u) {
@@ -1627,7 +1633,7 @@ static SpOdp ustawienia(const string &met, const std::vector<string> &c, const s
             e["date"] = teraz();
             e["payload"]["key"] = UST[i][0];
             oUst(i, e["payload"]["setting"].to<O>());
-            SpZdarzenie z{"setting", "", 0};
+            SpZdarzenie z{"setting", "", 0, ""};
             serializeJson(e, z.tresc);
             zdarz.push_back(z);
         }
@@ -1784,6 +1790,124 @@ static int przemianuj(const char *pole, const string &z, const string &na) {
     zapisz();
     return n;
 }
+// ---- tag readers: remembered only until a restart, scans are never stored ----
+std::string spoolmanClient;
+struct Reader {
+    string id, name, seen, uid;
+    uint32_t ms;
+};
+static std::vector<Reader> readerList; // the most recent one is last
+struct Sent {
+    string key;
+    uint32_t ms;
+};
+static std::vector<Sent> sentScans;
+static SpOdp readers() {
+    JsonDocument d(AL);
+    auto l = d.to<JsonArray>();
+    for (size_t i = readerList.size(); i--;) {
+        const Reader &r = readerList[i];
+        if (sys::ms() - r.ms > 24u * 3600 * 1000)
+            continue;
+        O x = l.add<O>();
+        x["reader_id"] = r.id;
+        if (!r.name.empty())
+            x["name"] = r.name;
+        x["last_seen"] = r.seen;
+        x["last_uid"] = r.uid;
+    }
+    return js(d);
+}
+static SpOdp tagScan(O b) {
+    const auto text = [&](const char *k, size_t max) {
+        if (b[k].isNull())
+            return string();
+        if (!b[k].is<const char *>())
+            zlePole(k, "Input should be a valid string");
+        const string t = b[k].as<const char *>();
+        if (t.size() > max)
+            zlePole(k, "String should have at most " + std::to_string(max) + " characters");
+        return t;
+    };
+    if (b["uid"].isNull())
+        zlePole("uid", "Field required");
+    const string raw = text("uid", 128), name = text("name", 64), format = text("format", 32), payload = text("payload_b64", 8192);
+    string id = text("reader_id", 1000);
+    if (raw.empty())
+        zlePole("uid", "String should have at least 1 character");
+    if (!b["reader_id"].isNull()) {
+        bool good = !id.empty() && id.size() <= 64;
+        for (char c : id)
+            good = good && (isalnum((uint8_t)c) || strchr("._:-", c));
+        if (!good)
+            zlePole("reader_id", "String should match pattern '^[A-Za-z0-9._:-]{1,64}$'");
+    } else {
+        for (char c : spoolmanClient)
+            if (isalnum((uint8_t)c))
+                id += c;
+            else if (!id.empty() && id.back() != '-')
+                id += '-';
+        while (!id.empty() && id.back() == '-')
+            id.pop_back();
+        id = id.empty() ? "unknown" : ("ip-" + id).substr(0, 64);
+    }
+    const string uid = normUid(raw);
+    Reader r{id, name, teraz(), uid, sys::ms()};
+    for (size_t i = 0; i < readerList.size(); i++)
+        if (readerList[i].id == id) {
+            if (r.name.empty())
+                r.name = readerList[i].name;
+            readerList.erase(readerList.begin() + i);
+            break;
+        }
+    if (readerList.size() >= 32)
+        readerList.erase(readerList.begin());
+    readerList.push_back(r);
+
+    JsonDocument d(AL);
+    O o = d.to<O>();
+    o["uid"] = uid;
+    o["reader_id"] = id;
+    if (!b["name"].isNull())
+        o["name"] = name;
+    if (!b["format"].isNull())
+        o["format"] = format;
+    if (!b["payload_b64"].isNull())
+        o["payload_b64"] = payload;
+    o["matched_spool_id"] = nullptr;
+    o["matched_filament_id"] = nullptr;
+    string match;
+    for (const char *k : {"spool", "filament"})
+        for (O x : tab(k))
+            if (match.empty() && maTag(x, uid)) {
+                o[string("matched_") + k + "_id"] = x["id"];
+                ksztalt(k, x, o[k].to<O>());
+                match = k + std::to_string(x["id"] | 0);
+            }
+    o["created"] = false;
+    const uint32_t now = sys::ms();
+    const string key = uid + "|" + id + "|" + match;
+    for (size_t i = 0; i < sentScans.size();)
+        now - sentScans[i].ms >= 3000 ? (void)sentScans.erase(sentScans.begin() + i) : (void)i++;
+    bool repeated = false;
+    for (auto &x : sentScans)
+        repeated = repeated || x.key == key;
+    if (!repeated && sluchaja) { // a tag lying on a reader is announced once
+        if (sentScans.size() < 64)
+            sentScans.push_back({key, now});
+        JsonDocument e(AL);
+        e["type"] = "scanned";
+        e["resource"] = "tag_scan";
+        e["date"] = teraz();
+        e["payload"] = d;
+        SpZdarzenie z{"tag", "", 0, id};
+        serializeJson(e, z.tresc);
+        if (zdarz.size() > 60)
+            zdarz.erase(zdarz.begin());
+        zdarz.push_back(std::move(z));
+    }
+    return js(d);
+}
 static SpOdp rusz(const string &met, const string &sc, const string &pyt, const string &cialo) {
     std::vector<string> c;
     for (auto &x : podziel(sc.substr(sc.empty() || sc[0] != '/' ? 0 : 1), '/'))
@@ -1867,11 +1991,10 @@ static SpOdp rusz(const string &met, const string &sc, const string &pyt, const 
         if (c.size() == 3 && c[1] == "filament" && c[2] == "search")
             return katalog(q);
     }
-    if (g == "tag" && c.size() == 2 && c[1] == "reader") {
-        SpOdp o;
-        o.tresc = "[]";
-        return o;
-    }
+    if (g == "tag" && c.size() == 2 && c[1] == "reader" && met == "GET")
+        return readers();
+    if (g == "tag" && c.size() == 2 && c[1] == "scan" && met == "POST")
+        return tagScan(b);
     if (g == "health") {
         SpOdp o;
         o.tresc = "{\"status\":\"healthy\"}";

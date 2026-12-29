@@ -15,7 +15,7 @@ CZ=re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d')
 def nor(x,k=''):
     if isinstance(x,dict): return {a:nor(b,a) for a,b in sorted(x.items())}
     if isinstance(x,list): return [nor(y,k) for y in x]
-    if k in('registered','added') or (k in('first_used','last_used') and isinstance(x,str) and x[:4]>='2026'): return 'TIME'
+    if k in('registered','added','last_seen') or (k in('first_used','last_used') and isinstance(x,str) and x[:4]>='2026'): return 'TIME'
     if k=='value' and isinstance(x,str) and x[:1] in '[{': return json.loads(x)
     if isinstance(x,(int,float)) and not isinstance(x,bool): return float(f'{x:.6g}')
     return x
@@ -40,7 +40,7 @@ def por(m,sc,b=None):
     else: ok+=1
 G=lambda *l: [por('GET',x) for x in l]
 try:
-    G('/info','/health','/setting/','/spool','/filament','/vendor','/material','/location','/external/material','/tag/reader')
+    G('/info','/health','/setting/','/spool','/filament','/vendor','/material','/location','/external/material')
     for b in ({'name':'Rosa','empty_spool_weight':200},{'name':'Fiberlogy','comment':'polska'},{'name':'Prusament','external_id':'pru'},{'comment':'x'},{'name':'a'*65},{'name':'Zła','empty_spool_weight':-1}): por('POST','/vendor',b)
     for t,k,b in (('spool','nr_partii',dict(name='Partia',field_type='text')),('spool','sucha',dict(name='Sucha',field_type='boolean',default_value='true')),('spool','proc',dict(name='Proc',field_type='integer',order=2,unit='%')),('spool','rodz',dict(name='Rodzaj',field_type='choice',choices=['a','b'],multi_choice=False)),('filament','zakres',dict(name='Zakres',field_type='integer_range')),('vendor','kraj',dict(name='Kraj',field_type='text')),('spool','ZLY',dict(name='x',field_type='text')),('spool','w',dict(name='x',field_type='choice')),('spool','proc',dict(name='x',field_type='text')),('spool','rodz',dict(name='R',field_type='choice',choices=['a'],multi_choice=False))): por('POST',f'/field/{t}/{k}',b)
     G('/field/spool','/field/filament','/field/vendor','/field/cos')
@@ -57,6 +57,9 @@ try:
     G(*['/search?q='+Q(x) for x in ('zielony','ros','red','#1b8a3c','1','petg czer','a1','polka','półka','nic takiego','B2')],'/search','/search?q=ros&spools_per_filament=2','/search?q=ziel&allow_archived=true&limit=1')
     G(*['/external/filament/search?query='+Q(x) for x in ('prusament petg','fiberlogy pla','rosa','zzz','')],'/external/filament/search?query=pla&limit=50&offset=300')
     for k,v in (('currency','"PLN"'),('currency','PLN'),('round_prices','true'),('round_prices','"x"'),('locations','["Półka A"]'),('dashboard_groups','{"a":[1]}'),('nie_ma','1'),('currency','')): por('POST','/setting/'+k,v); G('/setting/'+k)
+    por('POST','/spool/1/tag',dict(uid='04:11:22:33')); por('POST','/filament/2/tag',dict(uid='04112244'))
+    for b in (dict(uid='04-11-22-33',reader_id='desk',name='Desk reader'),dict(uid='04112244',reader_id='desk'),dict(uid='0411225566',reader_id='p.1:x_y-z',format='ntag',payload_b64='AAEC'),dict(uid='04112233'),dict(uid='zz',reader_id='desk'),dict(uid='',reader_id='desk'),dict(reader_id='desk'),dict(uid='0411',reader_id='a b'),dict(uid='0411',reader_id=''),dict(uid='0411',reader_id='x'*65),dict(uid='0411',name='n'*65),dict(uid='041'),dict(uid='0x04112233'),dict(uid='0'*130)): por('POST','/tag/scan',b)
+    G('/tag/reader'); por('DELETE','/spool/1/tag/04112233'); por('DELETE','/filament/2/tag/04112244')
     G('/setting/','/field/spool/nr_partii/values','/field/spool/brak/values'); por('PATCH','/spool/field/location',dict(value='Suszarka',new_value='Szafa')); por('PATCH','/spool/field/extra.nr_partii',dict(value='B2',new_value='C3')); por('PATCH','/spool/field/cena',dict(value='a',new_value='b')); por('PATCH','/location/'+Q('Półka A'),dict(name='Regał')); G('/spool','/location')
     por('DELETE','/filament/1'); por('DELETE','/spool/2'); por('DELETE','/spool/2'); por('DELETE','/vendor/1'); por('DELETE','/field/spool/proc'); por('DELETE','/field/spool/proc'); G('/spool?allow_archived=true','/filament','/vendor','/field/spool','/nie/ma')
     def check(n,w):
@@ -86,6 +89,19 @@ try:
     import hashlib; check('tag number is SHA-256 of the content',all(hashlib.sha256(q.encode()).hexdigest()[:16].upper()==(tag(q),json.loads(web('/nfc/state')[1])['uid'])[1] for q in ('abc','x'*55,'y'*64,'zażółć '*40+'k')))
     w5=web(f'/api/v1/spool/{sid}/tag',json.dumps(dict(uid='04AABBCCDDEEFF')).encode()); check('number of the tag from an app',w5[0]==201 and tag('{"uid":"04:aa:bb:cc:dd:ee:ff"}')[1]['id']==sid and tag('{"uid":"04112233"}')[1]['id']==0)
     o=r.urlopen(ADR+'/spool/5'); check('short address opens the spool',o.url.endswith('/spool/show/5') and o.status==200)
+    J=lambda q,o: web(q,json.dumps(o).encode()); W=lambda: json.loads(web('/nfc/write')[1]); sj=[x['id'] for x in A('/spool')[1]][:2]
+    check('nothing to write at first',W()=={'nr':0,'id':0,'done':False}); check('missing spool cannot be written',J('/nfc/write',dict(id=9999))[0]==400 and W()['nr']==0)
+    check('spool waits for a phone',J('/nfc/write',dict(id=sj[1]))[0]==200 and W()['id']==sj[1] and not W()['done']); w=W()['nr']
+    check('wrong number or tag refused',J('/nfc/written',dict(nr=w+9,uid='04AABBCCDDEEFF'))[0]==400 and J('/nfc/written',dict(nr=w,uid='xyz'))[0]==400 and not W()['done'])
+    tg=lambda i: [q['uid'] for q in A(f'/spool/{i}')[1]['tags']]; web(f'/api/v1/spool/{sj[0]}/tag',b'{"uid":"04BBBBCCDDEE01"}')
+    check('written tag moves to the chosen spool',J('/nfc/written',dict(nr=w,uid='04:bb:bb:cc:dd:ee:01'))[0]==200 and W()['done'] and '04BBBBCCDDEE01' in tg(sj[1]) and '04BBBBCCDDEE01' not in tg(sj[0]))
+    check('cancel',J('/nfc/write',dict(id=sj[0]))[0]==200 and J('/nfc/write',dict(id=0))[0]==200 and W()['nr']==0); check('button in the page',b'/nfc/tag.js' in __import__('gzip').decompress(web('/spool/show/1')[1]) and b'u1lab://tag' in web('/nfc/tag.js')[1])
+    def ws(q): z=raw(f'GET /api/v1{q} HTTP/1.1\r\n{H}{WS}\r\n'); z.recv(4000); z.settimeout(1); return z
+    def got(z):
+        try: return json.loads(z.recv(20000).split(b'{',1)[1].join([b'{',b'']))
+        except (TimeoutError,IndexError): return None
+    z1,z2,z3=ws('/tag/scan'),ws('/tag/scan/desk'),ws('/tag/scan/other'); sc=dict(uid='04BBBBCCDDEE01',reader_id='desk'); J('/api/v1/tag/scan',sc); m=got(z1)
+    check('scan reaches the browser',m and m['type']=='scanned' and m['resource']=='tag_scan' and m['payload']['matched_spool_id']==sj[1] and got(z2)==m and got(z3) is None); J('/api/v1/tag/scan',sc); check('repeated scan is announced once',got(z1) is None); [q.close() for q in (z1,z2,z3)]
     check('older address works',tag('content=web%2Bspoolman%3As-'+str(sid),'/spool?t=abc')[1]['id']==sid); check('missing spool refused',web('/nfc/link',json.dumps(dict(nr=json.loads(web('/nfc/state')[1])['nr'],id=9999)).encode())[0]==400); check('nfc page',b'nfc/state' in web('/nfc')[1])
     b1=[A(q) for q in ('/spool?allow_archived=true','/filament','/vendor','/setting/')]
     bk=r.urlopen(ADR+'/backup.json').read(); st=[nor(x[1]) for x in b1]
