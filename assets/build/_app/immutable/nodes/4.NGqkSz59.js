@@ -1,0 +1,1 @@
+import{Dt as e}from"../chunks/CTlbQMxi.js";import{t}from"../chunks/Cfx7ruwF.js";import{l as n}from"../chunks/XR6x4Opl.js";var r=e({load:()=>i,prerender:()=>!1}),i=({params:e})=>{t(307,n(`/?sel=filament:${e.id}`))};export{r as universal};
