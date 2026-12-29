@@ -17,6 +17,12 @@
 
 An ESP32-S3 **with 16 MB of flash and 8 MB of octal PSRAM** (often sold as "N16R8"). ESP8266 boards (Wemos D1, NodeMCU) are too small.
 
+**With a screen (optional):** the Waveshare ESP32-S3-Touch-AMOLED-1.8 uses `spoolman-waveshare-amoled-18.bin`. It shows the scanned spool, its colour and the grams left.
+
+## NFC tags with a phone
+
+An app that sends the content of a tag to a web address (for example Simply NFC) can use `http://ADDRESS-OF-THE-BOARD/nfc`. A known spool appears on the screen. For a new tag, open the same address in a browser and choose the spool it belongs to, or add a new one (OpenSpool tags describe themselves). The tag is only read, nothing is written to it.
+
 ## Installation
 
 1. Download `spoolman-esp32-s3-n16r8.bin` from **Releases**.
@@ -27,7 +33,7 @@ An ESP32-S3 **with 16 MB of flash and 8 MB of octal PSRAM** (often sold as "N16R
    esptool --chip esp32s3 write_flash 0x0 spoolman-esp32-s3-n16r8.bin
    ```
 
-   This replaces the program on the board. Writing this full file **also erases spools saved earlier on the board**.
+   This replaces the program on the board. Download a backup from `/backup` before updating.
 3. Join the Wi-Fi network `Spoolman-ESP32` with your phone, password `spoolman`. Open `http://192.168.4.1` if the page does not open by itself.
 4. Choose your home network. The page then shows the new address, usually also available as `http://spoolman.local`.
 
@@ -56,7 +62,7 @@ The second address is an original Spoolman with an **empty** database; the test 
 
 ## Licence
 
-MIT. Spoolman is (c) 2023 Daniel Hultgren, SpoolmanDB is (c) 2024 Donkie, both MIT. See `LICENSE` and `assets/LICENSE-*.txt`.
+MIT. Spoolman is (c) 2023 Daniel Hultgren, SpoolmanDB is (c) 2024 Donkie, both MIT. See `LICENSE` and `assets/LICENSE-*.txt`. The screen uses M5GFX (MIT) and the DejaVu fonts (`assets/fonts/LICENSE_DEJAVU`).
 
 ---
 
@@ -73,9 +79,11 @@ Spoolman działający w całości na jednej małej płytce ESP32-S3. Płytka sam
 **Instalacja**
 
 1. Pobierz z **Releases** plik `spoolman-esp32-s3-n16r8.bin`. Potrzebny jest ESP32-S3 z 16 MB pamięci flash i 8 MB PSRAM (N16R8).
-2. Podłącz płytkę przez USB i wgraj plik poleceniem podanym wyżej. To usuwa poprzedni program oraz szpule zapisane wcześniej na płytce.
+2. Podłącz płytkę przez USB i wgraj plik poleceniem podanym wyżej. To zastępuje poprzedni program. Przed aktualizacją pobierz kopię szpul ze strony `/backup`.
 3. Połącz telefon z Wi-Fi `Spoolman-ESP32`, hasło `spoolman`. Jeśli strona nie otworzy się sama, wpisz `http://192.168.4.1`.
 4. Wybierz domową sieć. Strona pokaże nowy adres, zwykle działa też `http://spoolman.local`.
+
+**Tagi NFC telefonem:** w aplikacji, która wysyła treść tagu (np. Simply NFC), wpisz `http://ADRES-PŁYTKI/nfc`. Znana szpula pokaże się na ekranie płytki Waveshare AMOLED 1.8. Przy nowym tagu otwórz ten sam adres w przeglądarce i wskaż szpulę albo dodaj nową. Tag jest tylko czytany.
 
 **Warto wiedzieć**
 

@@ -75,6 +75,17 @@ try:
     for x in ('/','/labels','/spool/1','/favicon.svg','/LICENSE.txt'): check('page '+x,r.urlopen(ADR+x).status==200)
     idle=[socket.create_connection(('127.0.0.1',PORT)) for _ in range(4)]; t0=time.time(); w=list(cf.ThreadPoolExecutor(6).map(lambda _: A('/spool')[0],range(40))); check('40 requests next to idle connections',w==[200]*40 and time.time()-t0<8); [x.close() for x in idle]
     b1=[A(q) for q in ('/spool?allow_archived=true','/filament','/vendor','/setting/')]; p.kill(); p.wait(); p=start(); check('data survives a restart',[nor(x[1]) for x in b1]==[nor(A(q)[1]) for q in ('/spool?allow_archived=true','/filament','/vendor','/setting/')])
+    def web(q,b=None):
+        try: o=r.urlopen(r.Request(ADR+q,b)); return o.status,o.read()
+        except urllib.error.HTTPError as x: return x.code,x.read()
+    T='{"protocol":"openspool","version":"1.0","type":"PETG","color_hex":"#12AB34","brand":"Zażółć <b>","weight":"750"}'; tag=lambda b,q='/nfc': (web(q,b.encode())[0],json.loads(web('/nfc/state')[1]))
+    check('empty tag refused',tag('content=')[0]==400); x=tag('content='+up.quote_plus(T)); check('described tag is new',x[0]==200 and x[1]['id']==0 and x[1]['described'] and x[1]['material']=='PETG' and x[1]['left']==750)
+    check('adding with an old number refused',web('/nfc/add',json.dumps(dict(nr=x[1]['nr']+5)).encode())[0]==400); n0=len(A('/spool')[1]); check('added from the tag',web('/nfc/add',json.dumps(dict(nr=x[1]['nr'])).encode())[0]==200 and len(A('/spool')[1])==n0+1)
+    y=tag(T)[1]; check('the same tag now finds the spool',y['id']>0 and y['vendor']=='Zażółć <b>' and y['left']==750)
+    sid=A('/spool')[1][0]['id']; x=tag('https://example.com/abc')[1]; check('unknown link is new',x['nr'] and x['id']==0 and not x['described']); check('linked to a spool',web('/nfc/link',json.dumps(dict(nr=x['nr'],id=sid)).encode())[0]==200 and tag('https://example.com/abc')[1]['id']==sid)
+    import hashlib; check('tag number is SHA-256 of the content',all(hashlib.sha256(q.encode()).hexdigest()[:16].upper()==(tag(q),json.loads(web('/nfc/state')[1])['uid'])[1] for q in ('abc','x'*55,'y'*64,'zażółć '*40+'k')))
+    check('older address works',tag('content=web%2Bspoolman%3As-'+str(sid),'/spool?t=abc')[1]['id']==sid); check('missing spool refused',web('/nfc/link',json.dumps(dict(nr=json.loads(web('/nfc/state')[1])['nr'],id=9999)).encode())[0]==400); check('nfc page',b'nfc/state' in web('/nfc')[1])
+    b1=[A(q) for q in ('/spool?allow_archived=true','/filament','/vendor','/setting/')]
     bk=r.urlopen(ADR+'/backup.json').read(); st=[nor(x[1]) for x in b1]
     def rest(b):
         try: return r.urlopen(r.Request(ADR+'/backup.json',b)).status

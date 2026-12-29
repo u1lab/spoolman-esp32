@@ -1,5 +1,6 @@
 // Small HTTP and websocket server on plain sockets, one thread. The same code runs in the tests on a computer.
 #include "server.h"
+#include "nfc.h"
 #include "platform.h"
 #include "spoolman.h"
 #include <ArduinoJson.h>
@@ -151,7 +152,7 @@ static void liveSend() {
 
 // ---- first start: choose the Wi-Fi network ----
 static const char SETUP[] =
-    R"~~(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spoolman setup</title><style>*{box-sizing:border-box}body{margin:0;background:#141414;color:#eee;font:17px/1.5 system-ui,sans-serif}main{max-width:420px;margin:auto;padding:36px 20px}h1{font-size:25px;margin:0 0 6px}p{color:#bbb}label{display:block;margin:16px 0 6px}select,input,button{width:100%;font:inherit;padding:13px;border-radius:10px;border:1px solid #444;background:#222;color:#eee}button{margin-top:22px;background:#dc7734;border:0;color:#111;font-weight:700}a{color:#f0a06a}#l{width:auto;float:right;margin:0;padding:6px 12px;background:#222;border:1px solid #444;color:#eee;font-weight:400}</style><main><button id="l" type="button">Polski</button><h1>Spoolman on ESP32</h1><p data-t="0"></p><form id="f"><label for="n" data-t="1"></label><select id="n"></select><input id="o"  maxlength="32" style="margin-top:8px" hidden><label for="p" data-t="2"></label><input id="p" type="password" maxlength="63" autocomplete="off"><button data-t="3"></button></form><p id="m" role="status"></p></main><script>const $=i=>document.getElementById(i),W={en:['Connect the board to your home Wi-Fi (2.4 GHz).','Network','Password','Connect','Network name','Other network…','Connecting…','Connected. Join your home Wi-Fi again and open','or','No connection yet. Check the password and try again.'],pl:['Połącz płytkę z domowym Wi-Fi (2,4 GHz).','Sieć','Hasło','Połącz','Nazwa sieci','Inna sieć…','Łączę…','Połączono. Wróć do domowego Wi-Fi i otwórz','albo','Nadal brak połączenia. Sprawdź hasło i spróbuj ponownie.']};let L=/^pl/i.test(navigator.language)?'pl':'en';const lang=()=>{document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=W[L][e.dataset.t]);$('o').placeholder=W[L][4];$('o').setAttribute('aria-label',W[L][4]);const o=$('n').lastElementChild;if(o)o.textContent=W[L][5];$('l').textContent=L=='pl'?'English':'Polski'},show=()=>$('o').hidden=$('n').value!='\n';fetch('/setup/networks').then(r=>r.json()).then(l=>{$('n').replaceChildren(...l.map(x=>new Option(x)),new Option(W[L][5],'\n'));show()});$('n').onchange=show;$('l').onclick=()=>{L=L=='pl'?'en':'pl';lang()};lang();$('f').onsubmit=async e=>{e.preventDefault();const ssid=$('n').value=='\n'?$('o').value:$('n').value;if(!ssid)return;$('m').textContent=W[L][6];await fetch('/setup/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,password:$('p').value})}).catch(()=>{});for(let i=0;i<25;i++){await new Promise(r=>setTimeout(r,1500));try{const a=(await(await fetch('/setup/status')).json()).ip;if(a){$('m').innerHTML=W[L][7]+' <a href="http://'+a+'">http://'+a+'</a> '+W[L][8]+' <a href="http://spoolman.local">http://spoolman.local</a>';return}}catch{}}$('m').textContent=W[L][9]}</script></html>)~~";
+    R"~~(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spoolman setup</title><style>*{box-sizing:border-box}body{margin:0;background:#141414;color:#eee;font:17px/1.5 system-ui,sans-serif}main{max-width:420px;margin:auto;padding:36px 20px}h1{font-size:25px;margin:0 0 6px}p{color:#bbb}label{display:block;margin:16px 0 6px}select,input,button{width:100%;font:inherit;padding:13px;border-radius:10px;border:1px solid #444;background:#222;color:#eee}button{margin-top:22px;background:#dc7734;border:0;color:#111;font-weight:700}a{color:#f0a06a}#l{width:auto;float:right;margin:0;padding:6px 12px;background:#222;border:1px solid #444;color:#eee;font-weight:400}</style><main><button id="l" type="button">Polski</button><h1>Spoolman on ESP32</h1><p data-t="0"></p><form id="f"><label for="n" data-t="1"></label><select id="n"></select><input id="o"  maxlength="32" style="margin-top:8px" hidden><label for="p" data-t="2"></label><input id="p" type="password" maxlength="63" autocomplete="off"><button data-t="3"></button></form><p id="m" role="status"></p></main><script>const $=i=>document.getElementById(i),W={en:['Connect the board to your home Wi-Fi (2.4 GHz).','Network','Password','Connect','Network name','Other network…','Connecting…','Connected. Join your home Wi-Fi again and open','or','No connection yet. Check the password and try again.'],pl:['Połącz płytkę z domowym Wi-Fi (2,4 GHz).','Sieć','Hasło','Połącz','Nazwa sieci','Inna sieć…','Łączę…','Połączono. Wróć do domowego Wi-Fi i otwórz','albo','Nadal brak połączenia. Sprawdź hasło i spróbuj ponownie.']};let L=/^pl/i.test(navigator.language)?'pl':'en';const lang=()=>{document.documentElement.lang=L;document.querySelectorAll('[data-t]').forEach(e=>e.textContent=W[L][e.dataset.t]);$('o').placeholder=W[L][4];$('o').setAttribute('aria-label',W[L][4]);const o=$('n').lastElementChild;if(o)o.textContent=W[L][5];$('l').textContent=L=='pl'?'English':'Polski'},show=()=>$('o').hidden=$('n').value!='\n';fetch('/setup/networks').then(r=>r.json()).then(l=>{$('n').replaceChildren(...l.map(x=>new Option(x)),new Option(W[L][5],'\n'));show()});$('n').onchange=show;$('l').onclick=()=>{L=L=='pl'?'en':'pl';lang()};lang();$('f').onsubmit=async e=>{e.preventDefault();const ssid=$('n').value=='\n'?$('o').value:$('n').value;if(!ssid)return;$('m').textContent=W[L][6];await fetch('/setup/connect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid,password:$('p').value,lang:L})}).catch(()=>{});for(let i=0;i<25;i++){await new Promise(r=>setTimeout(r,1500));try{const a=(await(await fetch('/setup/status')).json()).ip;if(a){$('m').innerHTML=W[L][7]+' <a href="http://'+a+'">http://'+a+'</a> '+W[L][8]+' <a href="http://spoolman.local">http://spoolman.local</a>';return}}catch{}}$('m').textContent=W[L][9]}</script></html>)~~";
 static void setup(int s, const string &method, const string &path, const string &body) {
     JsonDocument d;
     string o;
@@ -173,6 +174,7 @@ static void setup(int s, const string &method, const string &path, const string 
         if (!ok || n.empty() || n.size() > 32 || p.size() > 63 || (n + p).find('\n') != n.npos)
             return message(s, 400, "Invalid network or password");
         reply(s, 200, "{\"ok\":true}");
+        setPolish(!strcmp(d["lang"] | "", "pl"));
         sys::sleep(200);
         return sys::connect(n, p);
     }
@@ -183,6 +185,44 @@ static void setup(int s, const string &method, const string &path, const string 
 
 static const char BACKUP[] =
     R"~~(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spoolman backup</title><style>*{box-sizing:border-box}body{margin:0;background:#141414;color:#eee;font:17px/1.5 system-ui,sans-serif}main{max-width:420px;margin:auto;padding:36px 20px}h1{font-size:25px;margin:0 0 6px}p{color:#bbb}a{color:#f0a06a}.b,button{display:block;width:100%;font:inherit;padding:13px;border-radius:10px;border:0;background:#dc7734;color:#111;font-weight:700;text-align:center;text-decoration:none;margin:14px 0 34px}button{background:#333;color:#eee}input{width:100%;font:inherit}</style><main><h1 data-t="0"></h1><p data-t="1"></p><a class="b" data-t="2" href="/backup.json" download="spoolman-backup.json"></a><p data-t="3"></p><input id="f" type="file" accept=".json,application/json"><button id="r" data-t="4"></button><p id="m" role="status"></p><a href="/">Spoolman</a></main><script>const $=i=>document.getElementById(i),W=/^pl/i.test(navigator.language)?['Kopia szpul','Zapisz wszystkie szpule, filamenty i ustawienia do pliku.','Pobierz kopię','Przywrócenie kopii zastąpi wszystko, co jest teraz na płytce.','Przywróć z pliku','Zastąpić obecne szpule tymi z pliku?','Gotowe. Kopia przywrócona.','Nie udało się. To nie jest plik kopii albo brakuje miejsca. Nic nie zmieniono.']:['Spool backup','Save all spools, filaments and settings to a file.','Download backup','Restoring a backup replaces everything now on the board.','Restore from file','Replace the current spools with those from the file?','Done. The backup is restored.','That did not work. This is not a backup file or there is no space left. Nothing was changed.'];if(W[0][0]=='K')document.documentElement.lang='pl';document.querySelectorAll('[data-t]').forEach(e=>e.textContent=W[e.dataset.t]);$('r').onclick=async()=>{const f=$('f').files[0];if(!f)return $('f').click();if(!confirm(W[5]))return;let ok=false;try{ok=(await fetch('/backup.json',{method:'POST',headers:{'Content-Type':'application/json'},body:await f.text()})).ok}catch{}$('m').textContent=W[ok?6:7]}</script></html>)~~";
+
+// ---- tags read by a phone ----
+static const char NFC[] =
+    R"~~(<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Spoolman NFC</title><style>*{box-sizing:border-box}body{margin:0;background:#141414;color:#eee;font:17px/1.5 system-ui,sans-serif}main{max-width:460px;margin:auto;padding:32px 20px}h1{font-size:25px;margin:0 0 6px}p{color:#bbb}a{color:#f0a06a}code{color:#fff;word-break:break-all}button{display:flex;align-items:center;gap:12px;width:100%;font:inherit;text-align:left;padding:12px 14px;border-radius:10px;border:0;background:#262626;color:#eee;margin:8px 0}button b{margin-left:auto;font-weight:400;color:#bbb}i{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid #777}#a{background:#dc7734;color:#111;font-weight:700;justify-content:center}</style><main><h1 id="h"></h1><p id="t"></p><button id="a" hidden></button><p id="w" hidden></p><div id="l"></div><p id="m" role="status"></p><p><span id="u"></span><br><code id="x"></code></p><a href="/">Spoolman</a></main><script>const $=i=>document.getElementById(i),pl=/^pl/i.test(navigator.language),W=pl?['Przyłóż telefon do szpuli','Czekam na tag.','Nowa szpula','Tego tagu jeszcze nie znam.','Dodaj do Spoolmana','Albo wskaż, która to szpula:','Nie udało się. Odczytaj tag jeszcze raz.','Adres do aplikacji w telefonie (np. Simply NFC):','Zostało']:['Hold your phone to a spool','Waiting for a tag.','New spool','This tag is not known yet.','Add to Spoolman','Or choose which spool it is:','That did not work. Scan the tag again.','Address for the phone app (for example Simply NFC):','Left'];document.documentElement.lang=pl?'pl':'en';$('u').textContent=W[7];$('x').textContent=location.origin+'/nfc';let nr=-1;const send=async(p,b)=>{const r=await fetch(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).catch(()=>0);$('m').textContent=r&&r.ok?'':W[6];tick()};async function tick(){let c;try{c=await(await fetch('/nfc/state?lang='+(pl?'pl':'en'))).json()}catch{return}if(c.nr==nr)return;nr=c.nr;const d=[c.vendor,c.material,c.name].filter(Boolean).join(' · ');$('h').textContent=!c.nr?W[0]:c.id?d||'#'+c.id:W[2];$('t').textContent=!c.nr?W[1]:c.id?W[8]+' '+Math.round(c.left)+' g':d||W[3];$('a').hidden=!c.nr||!!c.id||!c.described;$('a').textContent=W[4];$('a').onclick=()=>send('/nfc/add',{nr});$('w').hidden=!c.nr||!!c.id;$('w').textContent=W[5];$('l').replaceChildren();if(c.nr&&!c.id){const s=await(await fetch('/api/v1/spool')).json();$('l').replaceChildren(...s.map(x=>{const b=document.createElement('button'),i=document.createElement('i'),n=document.createElement('span'),g=document.createElement('b'),f=x.filament;i.style.background='#'+(f.color_hex||'888').slice(0,6);n.textContent='#'+x.id+' '+[f.vendor&&f.vendor.name,f.material,f.name].filter(Boolean).join(' · ');g.textContent=x.remaining_weight==null?'':Math.round(x.remaining_weight)+' g';b.append(i,n,g);b.onclick=()=>send('/nfc/link',{nr,id:x.id});return b}))}}tick();setInterval(tick,1500)</script></html>)~~";
+static void nfc(int s, const string &method, const string &path, const string &query, const string &body) {
+    JsonDocument d;
+    string o;
+    if (method == "GET" && path == "/nfc")
+        return reply(s, 200, NFC, "text/html; charset=utf-8");
+    if (method == "GET" && path == "/nfc/state") {
+        if (!query.compare(0, 5, "lang="))
+            setPolish(query == "lang=pl");
+        const NfcCard c = nfcCard();
+        d["nr"] = c.nr;
+        d["id"] = c.id;
+        d["described"] = c.described;
+        d["similar"] = c.similar;
+        d["vendor"] = c.vendor;
+        d["material"] = c.material;
+        d["name"] = c.name;
+        d["color"] = c.color;
+        d["left"] = c.left;
+        d["uid"] = c.uid;
+        serializeJson(d, o);
+        return reply(s, 200, o);
+    }
+    if (method != "POST")
+        return message(s, 404, "Not Found");
+    if (path == "/nfc" || path == "/spool")
+        o = nfcScan(body);
+    else {
+        if (deserializeJson(d, body))
+            return message(s, 400, "Bad Request");
+        const uint32_t nr = d["nr"] | 0u;
+        o = path == "/nfc/link" ? nfcLink(nr, d["id"] | 0) : path == "/nfc/add" ? nfcAdd(nr) : "Not Found";
+    }
+    o.empty() ? message(s, 200, "ok") : message(s, 400, o.c_str());
+}
 
 // ---- requests; true = the socket stays open ----
 static bool handle(int s) {
@@ -235,6 +275,10 @@ static bool handle(int s) {
         } // another website open in the same browser must not change your spools
     if (sys::setupMode() && (sys::ip().empty() || !path.compare(0, 7, "/setup/"))) {
         setup(s, method, path, body);
+        return false;
+    }
+    if (path == "/nfc" || !path.compare(0, 5, "/nfc/") || (path == "/spool" && method == "POST")) {
+        nfc(s, method, path, query, body);
         return false;
     }
     if (path == "/backup" && method == "GET") {
