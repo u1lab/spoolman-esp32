@@ -46,6 +46,8 @@ To build it yourself, install [PlatformIO](https://platformio.org) and run `pio 
 
 ## NFC tags with a phone
 
+**Android app:** [U1LAB Szpula](https://github.com/u1lab/u1lab-szpula-android) reads the spools, shows them from this board and writes NFC tags.
+
 An app that sends the content of a tag to a web address (for example Simply NFC) can use `http://spoolman.local/nfc`. A known spool appears on the screen. For a new tag, open the same address in a browser and choose its spool or add a new one. The board only reads what the phone sends; it does not write to the tag.
 
 ## Good to know
@@ -88,6 +90,8 @@ MIT. Spoolman is (c) 2023 Daniel Hultgren, SpoolmanDB is (c) 2024 Donkie, both M
 3. Połącz telefon z Wi-Fi `Spoolman-ESP32`, hasło `spoolman`. Jeśli strona nie otworzy się sama, wpisz `http://192.168.4.1`.
 4. Wybierz domową sieć. Potem otwórz `http://spoolman.local`.
 
-**Tagi NFC telefonem:** w aplikacji, która wysyła treść tagu (np. Simply NFC), wpisz `http://spoolman.local/nfc`. Znana szpula pokaże się na ekranie, nową dodasz pod tym samym adresem w przeglądarce.
+**Aplikacja na Androida:** [U1LAB Szpula](https://github.com/u1lab/u1lab-szpula-android) czyta szpule, pokazuje je z tej płytki i zapisuje tagi NFC.
+
+**Tagi NFC telefonem:** w innej aplikacji, która wysyła treść tagu (np. Simply NFC), wpisz `http://spoolman.local/nfc`. Znana szpula pokaże się na ekranie, nową dodasz pod tym samym adresem w przeglądarce.
 
 **Warto wiedzieć:** nie ma hasła, tak jak w oryginale, więc nie wystawiaj tego do internetu. Skaner QR na stronie nie działa, bo przeglądarki wymagają do niego HTTPS. Kopie nie robią się same: pobierz je ze strony `/backup`.
