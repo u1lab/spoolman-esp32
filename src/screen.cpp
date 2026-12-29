@@ -5,6 +5,7 @@
 #include "platform.h"
 #include <M5GFX.h>
 #include <math.h>
+#include <mutex>
 extern "C" {
 extern const unsigned char FONT_24[], FONT_34[], FONT_76[];
 }
@@ -12,6 +13,7 @@ using std::string;
 static constexpr int W = 368, H = 448;
 static constexpr uint32_t INK = 0xF2F2F2, DIM = 0xA8A8A8, ACCENT = 0xDC7734;
 static M5Canvas *c;
+static std::mutex drawing;
 static const char *tr(const char *en, const char *pl) { return polish() ? pl : en; }
 static void font(const unsigned char *f) {
     static const unsigned char *now = nullptr;
@@ -94,6 +96,14 @@ static void drawIdle(const string &ip, int spools, int shift) {
     text(string(tr("Spools: ", "Szpule: ")) + std::to_string(spools), 240 + shift, FONT_24, DIM);
     text(tr("Hold your phone", "Przyłóż telefon"), 292 + shift, FONT_24, DIM);
     text(tr("to a spool", "do szpuli"), 322 + shift, FONT_24, DIM);
+}
+string screenPng() {
+    std::lock_guard<std::mutex> l(drawing);
+    size_t n = 0;
+    void *p = c ? c->createPng(&n, 0, 0, W, H) : nullptr;
+    string o = p ? string((char *)p, n) : "";
+    free(p);
+    return o;
 }
 #ifdef ARDUINO
 // Waveshare ESP32-S3-Touch-AMOLED-1.8. V1: SH8601 panel, touch at 0x38. V2: CO5300 panel, touch at 0x15. Pins from the maker's examples.
@@ -196,6 +206,7 @@ void screenLoop() {
     if (now == shown)
         return;
     shown = now;
+    std::lock_guard<std::mutex> l(drawing);
     c->fillScreen(0);
     k.nr ? drawCard(k, ip) : drawIdle(ip, spools, shift);
     c->pushSprite(0, 0);

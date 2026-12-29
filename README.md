@@ -47,6 +47,8 @@ To build it yourself, install [PlatformIO](https://platformio.org) and run `pio 
 - No automatic backups. Open `/backup` (for example `http://spoolman.local/backup`) to download all spools to a file or restore them, also before installing a new version.
 - The database is one file, rewritten after every change. It is meant for a home collection of spools, not for thousands of them.
 - Changes compared with the original client: links to Google Fonts and the offline service worker are removed, and "Report an issue" points to this repository.
+- The QR scanner inside the web page needs HTTPS, which browsers require for the camera, so it does not work here. Use the normal camera app of your phone.
+- With a screen, `/screen.png` is a picture of what it shows.
 - Not included: external databases (PostgreSQL, MySQL), Prometheus metrics, CSV/JSON export through the API, import of an existing Spoolman database.
 
 ## Tests
@@ -88,4 +90,5 @@ Spoolman działający w całości na jednej małej płytce ESP32-S3. Płytka sam
 **Warto wiedzieć**
 
 - Nie ma hasła, tak jak w oryginale: każdy w domowej sieci może zmieniać szpule. Nie wystawiaj tego do internetu.
+- Skaner QR na stronie nie działa, bo przeglądarki dają dostęp do aparatu tylko przez HTTPS. Użyj zwykłego aparatu w telefonie.
 - Nie ma automatycznych kopii. Pod adresem `http://spoolman.local/backup` pobierzesz wszystkie szpule do pliku albo je przywrócisz, także przed wgraniem nowej wersji.

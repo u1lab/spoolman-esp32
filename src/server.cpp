@@ -2,6 +2,7 @@
 #include "server.h"
 #include "nfc.h"
 #include "platform.h"
+#include "screen.h"
 #include "spoolman.h"
 #include <ArduinoJson.h>
 #include <algorithm>
@@ -281,6 +282,13 @@ static bool handle(int s) {
         nfc(s, method, path, query, body);
         return false;
     }
+#ifdef SCREEN
+    if (path == "/screen.png" && method == "GET") {
+        const string p = screenPng();
+        p.empty() ? message(s, 500, "Not enough memory") : reply(s, 200, p, "image/png");
+        return false;
+    }
+#endif
     if (path == "/backup" && method == "GET") {
         reply(s, 200, BACKUP, "text/html; charset=utf-8");
         return false;
