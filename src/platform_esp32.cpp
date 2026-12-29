@@ -89,6 +89,8 @@ void loop() {
             onlineSince = millis() | 1;
             Serial.printf("Spoolman: http://%s  or  http://spoolman.local\n", ip().c_str());
         }
+        if (!mdns)
+            WiFi.enableIpV6(); // without an IPv6 answer computers wait 5 seconds for spoolman.local
         if (!mdns && MDNS.begin("spoolman")) {
             mdns = true;
             MDNS.addService("http", "tcp", 80);

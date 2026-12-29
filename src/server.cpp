@@ -7,6 +7,7 @@
 #include <ArduinoJson.h>
 #include <algorithm>
 #include <arpa/inet.h>
+#include <netinet/in.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -353,13 +354,14 @@ static bool handle(int s) {
     return false;
 }
 void serve() { // browsers open several connections at once, some of them empty: wait for all, answer those that talk
-    const int s = socket(AF_INET, SOCK_STREAM, 0);
-    int on = 1;
+    const int s = socket(AF_INET6, SOCK_STREAM, 0);
+    int on = 1, off = 0;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);
-    sockaddr_in a{};
-    a.sin_family = AF_INET;
-    a.sin_port = htons(sys::port());
-    a.sin_addr.s_addr = INADDR_ANY;
+    setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, &off, sizeof off); // IPv4 and IPv6 on one socket
+    sockaddr_in6 a{};
+    a.sin6_family = AF_INET6;
+    a.sin6_port = htons(sys::port());
+    a.sin6_addr = in6addr_any;
     if (s < 0 || bind(s, (sockaddr *)&a, sizeof a) || listen(s, 8)) {
         printf("port %d is taken\n", sys::port());
         return;
