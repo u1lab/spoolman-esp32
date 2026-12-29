@@ -1,6 +1,6 @@
 # Spoolman on ESP32
 
-**Version 0.1.1** · [Polski opis](#po-polsku)
+**Version 0.1.2** · [Polski opis](#po-polsku)
 
 [Spoolman](https://github.com/Donkie/Spoolman) on one small ESP32-S3 board. The board is the server: no computer, no Docker, no cloud.
 
@@ -48,6 +48,10 @@ To build it yourself, install [PlatformIO](https://platformio.org) and run `pio 
 
 **Android app:** [U1LAB Szpula](https://github.com/u1lab/u1lab-szpula-android) reads the spools, shows them from this board and writes NFC tags.
 
+**Write to tag:** open a spool in Spoolman, press **Write to tag** and hold the phone with the app to an NTAG215 tag. The board then remembers that the tag belongs to this spool. This passed tests on a simulated tag, but is not yet confirmed on a real one.
+
+Tag readers made for Spoolman can use `/api/v1/tag/scan`, as in the original.
+
 An app that sends the content of a tag to a web address (for example Simply NFC) can use `http://spoolman.local/nfc`. A known spool appears on the screen. For a new tag, open the same address in a browser and choose its spool or add a new one. The board only reads what the phone sends; it does not write to the tag.
 
 ## Good to know
@@ -55,7 +59,7 @@ An app that sends the content of a tag to a web address (for example Simply NFC)
 - **No password, just like the original Spoolman.** Anyone on your home network can open and change it. Do not expose it to the internet. The setup network password is public too, so finish the setup right after starting the board.
 - No automatic backups. Open `/backup` (for example `http://spoolman.local/backup`) to download all spools to a file or restore them, also before installing a new version.
 - The database is one file, rewritten after every change. It is meant for a home collection of spools, not for thousands of them.
-- Changes compared with the original client: links to Google Fonts and the offline service worker are removed, and "Report an issue" points to this repository.
+- Changes compared with the original client: links to Google Fonts and the offline service worker are removed, "Report an issue" points to this repository, and a **Write to tag** button is added to the page of a spool.
 - The QR scanner inside the web page needs HTTPS, which browsers require for the camera, so it does not work here. Use the normal camera app of your phone.
 - With a screen, `/screen.png` is a picture of what it shows.
 - Not included: external databases (PostgreSQL, MySQL), Prometheus metrics, CSV/JSON export through the API, import of an existing Spoolman database.
@@ -91,6 +95,8 @@ MIT. Spoolman is (c) 2023 Daniel Hultgren, SpoolmanDB is (c) 2024 Donkie, both M
 4. Wybierz domową sieć. Potem otwórz `http://spoolman.local`.
 
 **Aplikacja na Androida:** [U1LAB Szpula](https://github.com/u1lab/u1lab-szpula-android) czyta szpule, pokazuje je z tej płytki i zapisuje tagi NFC.
+
+**Zapis na tag:** otwórz szpulę w Spoolmanie, naciśnij **Zapisz na tag** i przyłóż telefon z aplikacją do tagu NTAG215. Płytka zapamięta, że to tag tej szpuli. Zapis przeszedł próby na udawanym tagu, na prawdziwym nie jest jeszcze potwierdzony.
 
 **Tagi NFC telefonem:** w innej aplikacji, która wysyła treść tagu (np. Simply NFC), wpisz `http://spoolman.local/nfc`. Znana szpula pokaże się na ekranie, nową dodasz pod tym samym adresem w przeglądarce.
 
