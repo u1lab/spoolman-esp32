@@ -4,20 +4,20 @@
 
 [Spoolman](https://github.com/Donkie/Spoolman) on one small ESP32-S3 board. The board is the server: no computer, no Docker, no cloud.
 
-![Spoolman on a laptop, served by the small board next to it](docs/photo.jpg)
+<img src="docs/photo-egg.jpg" width="420" alt="The board with a screen in a 3D-printed egg-shaped case">
 
-*The board next to the laptop is the whole server, here with 150 made-up spools. Its screen came out too dark in this photo, so the board's own screenshot was placed over it, without the local IP address.*
+*The whole server: a Waveshare ESP32-S3 board in a 3D-printed egg-shaped case. The local IP address is removed from the photo.*
 
 - The original Spoolman 0.27.1 web page, in all its languages.
 - The same API at `/api/v1`, rewritten in C++, with live updates.
 - The SpoolmanDB filament catalogue works offline.
 - Scan a spool with your phone and see it on the optional screen.
 
-![Spoolman served by the board](docs/web.png)
+![An open spool, served by the board](docs/web.png)
 
-<img src="docs/photo-egg.jpg" width="420" alt="The Waveshare board in a 3D-printed egg-shaped case">
+![A spool with two colours](docs/web-2.png)
 
-*The same Waveshare board in a 3D-printed egg-shaped case.*
+*Screenshots of the page served by the board, with 150 made-up spools.*
 
 ![Optional screen](docs/screens.png)
 
