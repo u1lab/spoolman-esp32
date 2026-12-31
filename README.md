@@ -65,7 +65,7 @@ An app that sends the content of a tag to a web address (for example Simply NFC)
 - **No password, just like the original Spoolman.** Anyone on your home network can open and change it. Do not expose it to the internet. The setup network password is public too, so finish the setup right after starting the board.
 - No automatic backups. Open `/backup` (for example `http://spoolman.local/backup`) to download all spools to a file or restore them, also before installing a new version.
 - The database is one file, rewritten after every change. It is meant for a home collection of spools, not for thousands of them.
-- Changes compared with the original client: links to Google Fonts and the offline service worker are removed, "Report an issue" points to this repository, the sponsor button says clearly that it supports Donkie, the creator of Spoolman, and a **Write to tag** button is added to the page of a spool.
+- Changes compared with the original client: links to Google Fonts and the offline service worker are removed, "Report an issue" points to this repository, the sponsor button says clearly that it supports Donkie, the creator of Spoolman, the footer shows the version of this port and the Spoolman version it is based on, and a **Write to tag** button is added to the page of a spool.
 - The QR scanner inside the web page needs HTTPS, which browsers require for the camera, so it does not work here. Use the normal camera app of your phone.
 - With a screen, `/screen.png` is a picture of what it shows.
 - Not included: external databases (PostgreSQL, MySQL). The board has its own.
