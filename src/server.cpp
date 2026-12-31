@@ -45,12 +45,14 @@ static string header(const string &h, const char *name) { // name in lower case,
     return "";
 }
 static void reply(int s, int code, const string &body, const char *type = "application/json", const string &extra = "") {
-    const string h = "HTTP/1.1 " + std::to_string(code) + " X\r\nContent-Type: " + type +
+    string h = "HTTP/1.1 " + std::to_string(code) + " X\r\nContent-Type: " + type +
                      "\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\nReferrer-Policy: "
                      "no-referrer\r\nConnection: close\r\n" +
                      extra + (code == 204 ? "" : "Content-Length: " + std::to_string(body.size()) + "\r\n") + "\r\n";
-    sendAll(s, h.data(), h.size());
-    if (code != 204)
+    const bool together = code != 204 && body.size() < 4096; // one packet instead of two
+    if (together)
+        h += body;
+    if (sendAll(s, h.data(), h.size()) && code != 204 && !together)
         sendAll(s, body.data(), body.size());
 }
 static void message(int s, int code, const char *t) { reply(s, code, string("{\"message\":\"") + t + "\"}"); }

@@ -192,6 +192,25 @@ static void ksztalt(const char *t, O z, O d) {
     else
         oVendor(z, d);
 }
+// The page asks for the spools of every filament on the screen separately. The rows are built once and kept until something changes.
+static JsonDocument gotowe[3] = {JsonDocument(AL), JsonDocument(AL), JsonDocument(AL)};
+static bool sa[3];
+static void zapomnij() {
+    for (int i = 0; i < 3; i++) {
+        gotowe[i].clear();
+        sa[i] = false;
+    }
+}
+static JsonArray wiersze(const char *t) { // read only; only while answering GET
+    const int i = *t == 's' ? 0 : *t == 'f' ? 1 : 2;
+    if (!sa[i]) {
+        auto a = gotowe[i].to<JsonArray>();
+        for (O w : tab(t))
+            ksztalt(t, w, a.add<O>());
+        sa[i] = !gotowe[i].overflowed();
+    }
+    return gotowe[i].as<JsonArray>();
+}
 static void zdarzenie(const char *typ, const char *t, O w) {
     if (!sluchaja)
         return;
@@ -824,14 +843,11 @@ static SpOdp js(JsonDocument &d, int kod = 200) {
     return o;
 }
 static SpOdp lista(const char *t, const Q &q) {
-    JsonDocument r(AL), d(AL);
-    auto a = r.to<JsonArray>();
+    JsonDocument d(AL);
     std::vector<O> l;
     const string *k = ma(q, "color_hex"), *pr = ma(q, "color_similarity_threshold");
     const string hex = k ? kolor(k->c_str()) : "";
-    for (O w : tab(t)) {
-        O x = a.add<O>();
-        ksztalt(t, w, x);
+    for (O x : wiersze(t)) {
         bool ok;
         if (*t == 's')
             ok = szpPasuje(q, x);
@@ -926,12 +942,10 @@ static SpOdp grupy(const Q &q) {
         std::vector<O> sz;
     };
     std::map<string, Gr> m;
-    JsonDocument r(AL), fr(AL), d(AL);
-    auto a = r.to<JsonArray>(), fa = fr.to<JsonArray>();
+    JsonDocument fr(AL), d(AL);
+    auto fa = fr.to<JsonArray>();
     std::vector<O> fl;
-    for (O w : tab("filament")) {
-        O x = fa.add<O>();
-        oFilament(w, x);
+    for (O x : wiersze("filament")) {
         if (filPasuje(q, x, "filament.")) {
             const string *v = ma(q, "filament.id", "filament_id");
             if (!v || jakId(x["id"], *v))
@@ -985,9 +999,7 @@ static SpOdp grupy(const Q &q) {
                     x.fil.insert(f["id"] | 0);
             }
     }
-    for (O w : tab("spool")) {
-        O x = a.add<O>();
-        oSpool(w, x);
+    for (O x : wiersze("spool")) {
         if (!szpPasuje(q, x) || (pusteTez && g == "vendor" && x["filament"]["vendor"].isNull()))
             continue;
         Gr &z = do_(x["filament"], x);
@@ -1189,9 +1201,7 @@ static SpOdp szukaj(const Q &q) {
     };
     std::vector<Tr> vs, vf, vv;
     std::vector<O> sz;
-    for (O w : tab("spool")) {
-        O x = a.add<O>();
-        oSpool(w, x);
+    for (O x : wiersze("spool")) {
         if (!arch && (x["archived"] | false))
             continue;
         sz.push_back(x);
@@ -1203,9 +1213,7 @@ static SpOdp szukaj(const Q &q) {
         } else if (oc({{"comment", 0}, {"location", 0}, {"lot_nr", 0}}, x, "spool", z))
             vs.push_back(z);
     }
-    for (O w : tab("filament")) {
-        O x = a.add<O>();
-        oFilament(w, x);
+    for (O x : wiersze("filament")) {
         Tr z{x, "", 0, 0};
         const double k = hex.empty() ? 1e9 : doKoloru(x, hex);
         if (k <= pr) {
@@ -2238,6 +2246,7 @@ string spoolmanImport(const std::function<int(const string &, string &)> &pobier
     serializeJson(n, o);
     if (!sys::zapisz("spoolman", o))
         return "space";
+    zapomnij();
     B = std::move(n);
     return "";
 }
@@ -2355,6 +2364,17 @@ static SpOdp rusz(const string &met, const string &sc, const string &pyt, const 
 }
 SpOdp spoolman(const string &met, const string &sc, const string &pyt, const string &cialo) {
     std::lock_guard<std::recursive_mutex> z(mB);
+    struct Po {
+        bool zmiana;
+        Po(bool x) : zmiana(x) {
+            if (x)
+                zapomnij();
+        }
+        ~Po() {
+            if (zmiana)
+                zapomnij();
+        }
+    } po(met != "GET");
     try {
         zacznij();
         SpOdp o = rusz(met, sc, pyt, cialo);
@@ -2405,6 +2425,7 @@ bool spoolmanRestore(const std::string &t) {
     serializeJson(d, o);
     if (!sys::zapisz("spoolman", o))
         return false;
+    zapomnij();
     B = std::move(d);
     wczytane = true;
     return true;
