@@ -22,4 +22,8 @@ extern std::string spoolmanClient; // address of the device that asks, names a t
 void spoolmanStart();
 std::string spoolmanBackup();                    // the whole database as JSON
 bool spoolmanRestore(const std::string &backup); // false = not a backup, nothing was changed
+std::string spoolmanMetrics();                   // Prometheus text format
+// Replaces the database with the one of another Spoolman. fetch(path after /api/v1, answer) = HTTP status, 0 = no connection.
+// Returns "" or what failed: "connect", "answer", "space"; then nothing was changed. count = vendors, filaments, spools.
+std::string spoolmanImport(const std::function<int(const std::string &, std::string &)> &fetch, int count[3]);
 bool spoolmanPlik(std::string path, const uint8_t *&data, size_t &size, const char *&type, bool &immutable); // web client file, gzipped

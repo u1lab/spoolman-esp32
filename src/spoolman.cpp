@@ -1908,6 +1908,327 @@ static SpOdp tagScan(O b) {
     }
     return js(d);
 }
+// ---- export and metrics (spoolman/export.py, spoolman/prometheus/metrics.py) ----
+static string pyFloat(double x) { // like repr() in Python; a number kept as float has only float precision
+    char b[40];
+    const bool f = x == (double)(float)x;
+    for (int p = 1; p <= 17; p++) {
+        snprintf(b, sizeof b, "%.*g", p, x);
+        if (f ? (float)strtod(b, nullptr) == (float)x : strtod(b, nullptr) == x)
+            break;
+    }
+    const double v = strtod(b, nullptr);
+    if (v == 0)
+        return "0.0";
+    if (fabs(v) >= 1e16 || fabs(v) < 1e-4)
+        return b;
+    if (strchr(b, 'e')) {
+        snprintf(b, sizeof b, "%.0f", v);
+    }
+    string o = b;
+    return o.find('.') == o.npos ? o + ".0" : o;
+}
+static const char *const E_V[] = {"dregistered", "tname", "lempty_spool_weight", "tcomment", "texternal_id"},
+                  *const E_F[] = {"dregistered", "tname", "cvendor_id", "tmaterial", "lprice", "ldensity", "ldiameter", "lweight", "lspool_weight",
+                                  "tarticle_number", "tcomment", "csettings_extruder_temp", "csettings_bed_temp", "tcolor_hex",
+                                  "tmulti_color_hexes", "tmulti_color_direction", "texternal_id"},
+                  *const E_S[] = {"dregistered", "dfirst_used", "dlast_used", "lprice", "cfilament_id", "linitial_weight", "lspool_weight",
+                                  "lused_weight", "tlocation", "tlot_nr", "tcomment", "barchived"};
+struct Kolumny {
+    const char *const *k;
+    int n;
+};
+static Kolumny kolumny(const char *t) {
+    if (*t == 's')
+        return {E_S, (int)(sizeof E_S / sizeof *E_S)};
+    if (*t == 'f')
+        return {E_F, (int)(sizeof E_F / sizeof *E_F)};
+    return {E_V, (int)(sizeof E_V / sizeof *E_V)};
+}
+struct Kom {
+    char typ; // '0' empty, 't' text, 'l' number written as is, 'b' boolean
+    string v;
+};
+static void splaszcz(const char *t, O w, const string &pre, std::map<string, Kom> &o) { // one row, nested objects get names with dots
+    o[pre + "id"] = {'l', std::to_string(w["id"] | 0)};
+    const Kolumny K = kolumny(t);
+    for (int i = 0; i < K.n; i++) {
+        const char typ = K.k[i][0], *k = K.k[i] + 1;
+        WC x = w[k];
+        Kom &c = o[pre + k];
+        c = {'0', ""};
+        if (x.isNull())
+            continue;
+        if (typ == 'c')
+            c = {'l', std::to_string(x.as<long long>())};
+        else if (typ == 'l')
+            c = {'l', pyFloat(x.as<double>())};
+        else if (typ == 'b')
+            c = {'b', x.as<bool>() ? "True" : "False"};
+        else {
+            c = {'t', x.as<const char *>() ? x.as<const char *>() : ""};
+            if (typ == 'd') {
+                if (c.v.size() > 10)
+                    c.v[10] = ' ';
+                if (!c.v.empty() && c.v.back() == 'Z')
+                    c.v.pop_back();
+            }
+        }
+    }
+    for (JsonPair p : w["extra"].as<O>())
+        o[pre + "extra." + p.key().c_str()] = {'t', p.value().as<const char *>() ? p.value().as<const char *>() : ""};
+    if (*t == 'v')
+        return;
+    string u;
+    for (O x : w["tags"].as<JsonArray>())
+        u += (u.empty() ? "" : ",") + string(x["uid"] | "");
+    o[pre + "tags"] = {'t', u};
+    const char *r = *t == 's' ? "filament" : "vendor";
+    if (O x = wiersz(r, w[*t == 's' ? "filament_id" : "vendor_id"] | 0); !x.isNull())
+        splaszcz(r, x, pre + r + ".", o);
+    else
+        o[pre + r] = {'0', ""};
+}
+static SpOdp eksport(const std::vector<string> &c, const Q &q) {
+    const string n = c.size() == 2 ? c[1] : "";
+    if (n != "spools" && n != "filaments" && n != "vendors")
+        return wiad(404, "Not Found");
+    const string *f = ma(q, "fmt");
+    if (!f || (*f != "csv" && *f != "json"))
+        zlePole("fmt", f ? "Input should be 'csv' or 'json'" : "Field required");
+    const bool csv = *f == "csv", arch = tak(q, "allow_archived");
+    const string t = n.substr(0, n.size() - 1);
+    const auto kazdy = [&](const std::function<void(const std::map<string, Kom> &)> &co) {
+        for (O w : tab(t.c_str()))
+            if (arch || t != "spool" || !(w["archived"] | false)) {
+                std::map<string, Kom> m;
+                splaszcz(t.c_str(), w, "", m);
+                co(m);
+            }
+    };
+    SpOdp o;
+    o.typ = csv ? "text/csv; charset=utf-8" : "application/json";
+    o.nagl.push_back({"Content-Disposition", "attachment; filename=\"" + n + "." + *f + "\""});
+    if (!csv) {
+        o.tresc = "[";
+        kazdy([&](const std::map<string, Kom> &m) {
+            o.tresc += o.tresc.size() > 1 ? ", {" : "{";
+            bool dalej = false;
+            for (auto &x : m) {
+                o.tresc += (dalej ? ", \"" : "\"") + x.first + "\": ";
+                dalej = true;
+                if (x.second.typ == 't') {
+                    JsonDocument d(AL);
+                    d.set(x.second.v);
+                    string z;
+                    serializeJson(d, z);
+                    o.tresc += z;
+                } else
+                    o.tresc += x.second.typ == '0' ? "null" : x.second.typ == 'b' ? (x.second.v == "True" ? "true" : "false") : x.second.v;
+            }
+            o.tresc += "}";
+        });
+        o.tresc += "]";
+        return o;
+    }
+    std::set<string> h;
+    kazdy([&](const std::map<string, Kom> &m) {
+        for (auto &x : m)
+            h.insert(x.first);
+    });
+    for (auto &k : h)
+        o.tresc += (o.tresc.empty() ? "" : ",") + k;
+    o.tresc += "\r\n";
+    kazdy([&](const std::map<string, Kom> &m) {
+        bool dalej = false;
+        for (auto &k : h) {
+            if (dalej)
+                o.tresc += ',';
+            dalej = true;
+            const auto i = m.find(k);
+            if (i == m.end())
+                continue;
+            string v = i->second.v;
+            if (i->second.typ == 't' && !v.empty() && strchr("=+-@\t\r", v[0]))
+                v = "'" + v; // a spreadsheet must not run it as a formula
+            if (v.find_first_of(",\"\r\n") == v.npos) {
+                o.tresc += v;
+                continue;
+            }
+            o.tresc += '"';
+            for (char z : v)
+                o.tresc += z == '"' ? string("\"\"") : string(1, z);
+            o.tresc += '"';
+        }
+        o.tresc += "\r\n";
+    });
+    return o;
+}
+static string goFloat(double x) { // floatToGoString() from prometheus_client
+    const string s = pyFloat(x);
+    const size_t k = s.find('.');
+    if (x <= 0 || k == s.npos || k <= 6 || s.find('e') != s.npos)
+        return s;
+    string m = s.substr(0, 1) + "." + s.substr(1, k - 1) + s.substr(k + 1);
+    while (!m.empty() && (m.back() == '0' || m.back() == '.'))
+        m.pop_back();
+    return m + "e+0" + std::to_string(k - 1);
+}
+string spoolmanMetrics() {
+    std::lock_guard<std::recursive_mutex> z(mB);
+    wczytajBaze();
+    string o;
+    const auto glowa = [&](const char *n, const char *opis) {
+        o += string("# HELP spoolman_") + n + " " + opis + "\n# TYPE spoolman_" + n + " gauge\n";
+    };
+    const auto et = [](WC x, const char *brak = "None") {
+        string e;
+        for (const char *c = x.isNull() ? brak : x.as<const char *>(); *c; c++)
+            e += *c == '\\' ? "\\\\" : *c == '"' ? "\\\"" : *c == '\n' ? "\\n" : string(1, *c);
+        return e;
+    };
+    const auto szpule = [&](const char *n, const char *opis, const char *k) {
+        glowa(n, opis);
+        for (O s : tab("spool"))
+            if (!(s["archived"] | false) && !s[k].isNull())
+                o += string("spoolman_") + n + "{filament_id=\"" + std::to_string(s["filament_id"] | 0) + "\",spool_id=\"" +
+                     std::to_string(s["id"] | 0) + "\"} " + goFloat(s[k]) + "\n";
+    };
+    const auto filamenty = [&](const char *n, const char *opis, const char *k) {
+        glowa(n, opis);
+        for (O f : tab("filament"))
+            if (!f[k].isNull())
+                o += string("spoolman_") + n + "{filament_id=\"" + std::to_string(f["id"] | 0) + "\"} " + goFloat(f[k]) + "\n";
+    };
+    szpule("spool_price", "Total Spool price", "price");
+    szpule("spool_weight_used", "Spool Used Weight in grams", "used_weight");
+    szpule("spool_initial_weight", "Spool Net weight in grams", "initial_weight");
+    glowa("filament_info", "Filament information");
+    for (O f : tab("filament")) {
+        O v = wiersz("vendor", f["vendor_id"] | 0);
+        o += "spoolman_filament_info{color=\"" + et(f["color_hex"]) + "\",filament_id=\"" + std::to_string(f["id"] | 0) + "\",material=\"" +
+             et(f["material"]) + "\",name=\"" + et(f["name"]) + "\",vendor=\"" + (v.isNull() ? "-" : et(v["name"])) + "\"} 1.0\n";
+    }
+    filamenty("filament_density", "Density of filament gram/cm3", "density");
+    filamenty("filament_diameter", "Diameter of filament", "diameter");
+    filamenty("filament_weight", "Net weight of filament", "weight");
+    return o;
+}
+
+// ---- import from another Spoolman, through its API; numbers of spools stay the same ----
+string spoolmanImport(const std::function<int(const string &, string &)> &pobierz, int ile[3]) {
+    JsonDocument n(AL);
+    std::map<string, std::set<int>> ids;
+    string t;
+    int nr = 0;
+    n["setting"].to<O>();
+    for (const char *co : {"vendor", "filament", "spool"}) {
+        JsonArray cel = n[co].to<JsonArray>();
+        const Kolumny K = kolumny(co);
+        for (int od = 0;;) {
+            const int kod = pobierz(string("/") + co + "?limit=50&offset=" + std::to_string(od) + "&sort=id:asc" +
+                                        (*co == 's' ? "&allow_archived=true" : ""),
+                                    t);
+            if (kod != 200)
+                return kod ? "answer" : "connect";
+            JsonDocument d(AL);
+            if (deserializeJson(d, t) || !d.is<JsonArray>())
+                return "answer";
+            size_t nowe = 0;
+            for (O z : d.as<JsonArray>()) {
+                const int id = z["id"] | 0;
+                if (id < 1)
+                    return "answer";
+                if (!ids[co].insert(id).second)
+                    continue; // very old versions ignore the limit and send everything each time
+                nowe++;
+                O w = cel.add<O>();
+                w["id"] = id;
+                for (int i = 0; i < K.n; i++) {
+                    const char typ = K.k[i][0], *k = K.k[i] + 1;
+                    WC x = z[k];
+                    if (x.isNull())
+                        continue;
+                    if (typ == 'b' ? !x.is<bool>() : typ == 'l' || typ == 'c' ? !licz(x) : !x.is<const char *>())
+                        return "answer";
+                    if (typ == 'd') {
+                        const string v = data(x.as<const char *>());
+                        if (v.empty())
+                            return "answer";
+                        w[k] = v;
+                    } else
+                        w[k] = x;
+                }
+                if (*co != 'v') {
+                    const char *r = *co == 's' ? "filament" : "vendor";
+                    const int do_ = z[r]["id"] | 0;
+                    if (do_ ? !ids[r].count(do_) : *co == 's')
+                        return "answer";
+                    if (do_)
+                        w[string(r) + "_id"] = do_;
+                    auto l = w["tags"].to<JsonArray>();
+                    for (O x : z["tags"].as<JsonArray>())
+                        if (x["uid"].is<const char *>())
+                            l.add(x);
+                }
+                if (*co == 's') {
+                    if (w["used_weight"].isNull())
+                        w["used_weight"] = 0;
+                    w["archived"] = z["archived"] | false;
+                }
+                auto e = w["extra"].to<O>();
+                for (JsonPair p : z["extra"].as<O>())
+                    if (p.value().is<const char *>())
+                        e[p.key()] = p.value();
+            }
+            od += d.size();
+            if (d.size() < 50 || !nowe || n.overflowed())
+                break;
+        }
+        ile[nr++] = cel.size();
+        const int kod = pobierz(string("/field/") + co, t);
+        if (!kod)
+            return "connect";
+        if (kod == 200) { // versions before 0.15 have no extra fields
+            JsonDocument d(AL);
+            if (deserializeJson(d, t) || !d.is<JsonArray>())
+                return "answer";
+            for (O f : d.as<JsonArray>())
+                for (const char *k : {"unit", "default_value", "choices", "multi_choice"})
+                    if (f[k].isNull())
+                        f[k] = nullptr; // stored with the empty ones, like the original does
+            string v;
+            serializeJson(d, v);
+            if (d.size())
+                n["setting"][string("extra_fields_") + co] = v;
+        }
+    }
+    const int kod = pobierz("/setting/", t);
+    if (!kod)
+        return "connect";
+    if (kod == 200) {
+        JsonDocument d(AL);
+        if (deserializeJson(d, t) || !d.is<O>())
+            return "answer";
+        for (auto &u : UST) {
+            const string k = u[0];
+            if (k.compare(0, 13, "extra_fields_") && k != "base_url" && (d[k]["is_set"] | false) && d[k]["value"].is<const char *>())
+                n["setting"][k] = d[k]["value"];
+        } // base_url is the address of the old server
+    }
+    if (n.overflowed())
+        return "space";
+    std::lock_guard<std::recursive_mutex> z(mB);
+    wczytajBaze();
+    if (WC b = B["setting"]["base_url"]; !b.isNull())
+        n["setting"]["base_url"] = b;
+    string o;
+    serializeJson(n, o);
+    if (!sys::zapisz("spoolman", o))
+        return "space";
+    B = std::move(n);
+    return "";
+}
 static SpOdp rusz(const string &met, const string &sc, const string &pyt, const string &cialo) {
     std::vector<string> c;
     for (auto &x : podziel(sc.substr(sc.empty() || sc[0] != '/' ? 0 : 1), '/'))
@@ -1991,6 +2312,8 @@ static SpOdp rusz(const string &met, const string &sc, const string &pyt, const 
         if (c.size() == 3 && c[1] == "filament" && c[2] == "search")
             return katalog(q);
     }
+    if (g == "export" && met == "GET")
+        return eksport(c, q);
     if (g == "tag" && c.size() == 2 && c[1] == "reader" && met == "GET")
         return readers();
     if (g == "tag" && c.size() == 2 && c[1] == "scan" && met == "POST")
