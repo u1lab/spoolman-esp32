@@ -1,18 +1,24 @@
 """Packs the original Spoolman web client (release 0.27.1) and the SpoolmanDB catalogue into src/spoolman_data.c.
-The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, "Report an issue" points to this port, and a button "Write to tag" is added."""
+The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, "Report an issue" points to this port, the sponsor button says that it leads to the creator of Spoolman, and a button "Write to tag" is added."""
 import gzip,json,os,re,zlib
 K=os.path.dirname(os.path.abspath(__file__))+"/";B=K+"build/";T={"html":"text/html; charset=utf-8","js":"text/javascript; charset=utf-8","css":"text/css; charset=utf-8","json":"application/json","png":"image/png","svg":"image/svg+xml","webmanifest":"application/manifest+json"}
 pl=[]
+# "Sponsor me" would look like this port asks for money; the link itself stays the original one
+ME={"Sponsor me on GitHub":"Support Donkie, creator of Spoolman","Wesprzyj mnie na GitHubie":"Wesprzyj twórcę Spoolmana (Donkie)","Unterstütze mich auf GitHub":"Donkie unterstützen, den Entwickler von Spoolman","Steun me op GitHub":"Steun Donkie, de maker van Spoolman","Soutenez-moi sur GitHub":"Soutenir Donkie, créateur de Spoolman","Поддержать меня на GitHub":"Поддержать Donkie, автора Spoolman","在 GitHub 上赞助项目":"赞助 Spoolman 作者 Donkie","在 GitHub 上贊助專案":"贊助 Spoolman 作者 Donkie","Sponzorirajte me na GitHubu":"Podprite Donkie, avtorja Spoolmana"};changed=set()
 for d,_,f in os.walk(B):
     for n in sorted(f):
         p=os.path.join(d,n);s=os.path.relpath(p,B);b=open(p,"rb").read()
         if s=="sw.js":continue
         if s.endswith(".js"):b=b.replace(b"github.com/Donkie/Spoolman/issues",b"github.com/u1lab/spoolman-esp32/issues")      # problems with this port belong here
+        if s.endswith(".js"):
+            for a,c in ME.items():
+                if a.encode() in b:b=b.replace(a.encode(),c.encode());changed.add(a)
         if s.endswith(".html"):
             t=b.decode();t=re.sub(r'<link\s[^>]*fonts\.(googleapis|gstatic)[^>]*>','',t,flags=re.S);assert "googleapis" not in t
             assert t.count("</body>")==1;t=t.replace("</body>",'<script src="/nfc/tag.js" defer></script></body>')      # button "Write to tag"
             b=t.encode()
         pl.append((s,T[s.rsplit(".",1)[1]],gzip.compress(b,9,mtime=0)))
+assert changed==set(ME),set(ME)-changed
 pl.append(("LICENSE.txt","text/plain; charset=utf-8",gzip.compress(open(K+"LICENSE-Spoolman.txt","rb").read(),9,mtime=0)))
 P=["id","manufacturer","name","material","density","weight","spool_weight","spool_type","diameter","color_hex","color_hexes","extruder_temp","bed_temp","finish","multi_color_direction","pattern","translucent","glow"]
 def w(v):return "" if v is None else "1" if v is True else "0" if v is False else ",".join(v) if isinstance(v,list) else f"{v:g}" if isinstance(v,(int,float)) else re.sub(r"[\t\n]"," ",v)
