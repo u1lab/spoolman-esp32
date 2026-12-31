@@ -6,7 +6,7 @@
 
 ![Spoolman on a laptop, served by the small board next to it](docs/photo.jpg)
 
-*The board next to the laptop is the whole server, here with 150 made-up spools. Its screen came out too dark in the photos, so the board's own screenshot was placed over it, without the local IP address.*
+*The board next to the laptop is the whole server, here with 150 made-up spools. Its screen came out too dark in this photo, so the board's own screenshot was placed over it, without the local IP address.*
 
 - The original Spoolman 0.27.1 web page, in all its languages.
 - The same API at `/api/v1`, rewritten in C++, with live updates.
@@ -15,7 +15,9 @@
 
 ![Spoolman served by the board](docs/web.png)
 
-![Close-up of the board with its screen](docs/photo-screen.jpg)
+<img src="docs/photo-egg.jpg" width="420" alt="The Waveshare board in a 3D-printed egg-shaped case">
+
+*The same Waveshare board in a 3D-printed egg-shaped case.*
 
 ![Optional screen](docs/screens.png)
 
