@@ -1,8 +1,8 @@
 """Packs the original Spoolman web client (release 0.27.1) and the SpoolmanDB catalogue into src/spoolman_data.c.
 The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, "Report an issue" points to this port, the sponsor button says that it leads to the creator of Spoolman, the header and the footer name this port and the Spoolman version it is based on, and a button "Write to tag" is added."""
-import gzip,json,os,re,zlib
+import gzip,hashlib,json,os,re,zlib
 K=os.path.dirname(os.path.abspath(__file__))+"/";B=K+"build/";T={"html":"text/html; charset=utf-8","js":"text/javascript; charset=utf-8","css":"text/css; charset=utf-8","json":"application/json","png":"image/png","svg":"image/svg+xml","webmanifest":"application/manifest+json"}
-pl=[]
+pl=[];raw=[]
 # "Sponsor me" would look like this port asks for money; the link itself stays the original one
 ME={"Sponsor me on GitHub":"Support Donkie, creator of Spoolman","Wesprzyj mnie na GitHubie":"Wesprzyj twórcę Spoolmana (Donkie)","Unterstütze mich auf GitHub":"Donkie unterstützen, den Entwickler von Spoolman","Steun me op GitHub":"Steun Donkie, de maker van Spoolman","Soutenez-moi sur GitHub":"Soutenir Donkie, créateur de Spoolman","Поддержать меня на GitHub":"Поддержать Donkie, автора Spoolman","在 GitHub 上赞助项目":"赞助 Spoolman 作者 Donkie","在 GitHub 上贊助專案":"贊助 Spoolman 作者 Donkie","Sponzorirajte me na GitHubu":"Podprite Donkie, avtorja Spoolmana"};changed=set();footer=0
 VER=re.search(r'PORT_VERSION "([^"]+)"',open(K+"../src/screen.h").read())[1]      # after changing it run this script again
@@ -24,8 +24,14 @@ for d,_,f in os.walk(B):
             assert t.count("</body>")==1;t=t.replace("</body>",'<script src="/nfc/tag.js" defer></script></body>')      # button "Write to tag"
             assert t.count("</head>")==1;t=t.replace("</head>","<style>.vesp{font-size:11px;font-weight:500;opacity:.65;white-space:nowrap;margin:4px 0 0 -3px}@media(max-width:420px){.logo{position:relative}.vesp{position:absolute;left:32px;top:calc(50% + 10px);margin:0;font-size:10px;line-height:1}}</style></head>")
             b=t.encode()
-        pl.append((s,T[s.rsplit(".",1)[1]],gzip.compress(b,9,mtime=0)))
+        raw.append((s,b))
 assert footer==3 and changed==set(ME),set(ME)-changed
+# Browsers keep these files for a year. The names come from the original build, so a changed page needs a new folder to be noticed.
+H=hashlib.sha256(b"".join(s.encode()+b for s,b in raw)).hexdigest()[:8];F="_app/immutable/";moved=0
+for s,b in raw:
+    if s.rsplit(".",1)[1] in("html","js","css"):moved+=b.count(F.encode());b=b.replace(F.encode(),f"{F}{H}/".encode())
+    pl.append((s.replace(F,f"{F}{H}/"),T[s.rsplit(".",1)[1]],gzip.compress(b,9,mtime=0)))
+assert moved
 pl.append(("LICENSE.txt","text/plain; charset=utf-8",gzip.compress(open(K+"LICENSE-Spoolman.txt","rb").read(),9,mtime=0)))
 P=["id","manufacturer","name","material","density","weight","spool_weight","spool_type","diameter","color_hex","color_hexes","extruder_temp","bed_temp","finish","multi_color_direction","pattern","translucent","glow"]
 def w(v):return "" if v is None else "1" if v is True else "0" if v is False else ",".join(v) if isinstance(v,list) else f"{v:g}" if isinstance(v,(int,float)) else re.sub(r"[\t\n]"," ",v)
