@@ -126,18 +126,30 @@ static string kolory(const char *k) {
     }
     return n > 1 ? o : "";
 }
+// Texts in a response point into the database instead of being copied: ArduinoJson compares every copied text with all earlier ones,
+// which took seconds with 150 spools on the board. The response is written out before the database can change.
+static JsonString bez(JsonString t) { return JsonString(t.c_str(), t.size(), true); }
+static void daj(O d, JsonString k, WC v) {
+    if (v.is<const char *>())
+        d[bez(k)] = bez(v.as<JsonString>());
+    else
+        d[bez(k)] = v;
+}
 static void przepisz(O z, O d, std::initializer_list<const char *> l) {
     for (const char *k : l)
-        if (!z[k].isNull())
-            d[k] = z[k];
-    d["extra"].to<O>();
+        if (WC v = z[k]; !v.isNull())
+            daj(d, k, v);
+    O e = d["extra"].to<O>();
     for (JsonPair p : z["extra"].as<O>())
-        d["extra"][p.key()] = p.value();
+        daj(e, p.key(), p.value());
 }
 static void tagi(O z, O d) {
     auto l = d["tags"].to<JsonArray>();
-    for (O t : z["tags"].as<JsonArray>())
-        l.add(t);
+    for (O t : z["tags"].as<JsonArray>()) {
+        O n = l.add<O>();
+        for (JsonPair p : t)
+            daj(n, p.key(), p.value());
+    }
 }
 static void oVendor(O v, O d) { przepisz(v, d, {"id", "registered", "name", "comment", "empty_spool_weight", "external_id"}); }
 static void oFilament(O f, O d) {
