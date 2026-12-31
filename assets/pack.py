@@ -1,5 +1,5 @@
 """Packs the original Spoolman web client (release 0.27.1) and the SpoolmanDB catalogue into src/spoolman_data.c.
-The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, "Report an issue" points to this port, the sponsor button says that it leads to the creator of Spoolman, the footer names this port and the Spoolman version it is based on, and a button "Write to tag" is added."""
+The client is unchanged except that Google Fonts links and the service worker are left out, so nothing is loaded from outside, "Report an issue" points to this port, the sponsor button says that it leads to the creator of Spoolman, the header and the footer name this port and the Spoolman version it is based on, and a button "Write to tag" is added."""
 import gzip,json,os,re,zlib
 K=os.path.dirname(os.path.abspath(__file__))+"/";B=K+"build/";T={"html":"text/html; charset=utf-8","js":"text/javascript; charset=utf-8","css":"text/css; charset=utf-8","json":"application/json","png":"image/png","svg":"image/svg+xml","webmanifest":"application/manifest+json"}
 pl=[]
@@ -16,15 +16,16 @@ for d,_,f in os.walk(B):
             for a,c in ME.items():
                 if a.encode() in b:b=b.replace(a.encode(),c.encode());changed.add(a)
             t=b.decode()
-            for a,c in((">Spoolman <!>",f">U1LAB ESP32 {VER} · <!>"),("e(()=>l(i,`v${I(r).version??``}`))","e(()=>l(i,`"+BASED+"`))")):
+            for a,c in(('class="mark svelte-1l8nvlt" alt=""/> <!></a>',f'class="mark svelte-1l8nvlt" alt=""/> <!><small class="vesp">vESP {VER}</small></a>'),(">Spoolman <!>",f">U1LAB ESP32 {VER} · <!>"),("e(()=>l(i,`v${I(r).version??``}`))","e(()=>l(i,`"+BASED+"`))")):
                 if a in t:assert t.count(a)==1;t=t.replace(a,c);footer+=1
             b=t.encode()
         if s.endswith(".html"):
             t=b.decode();t=re.sub(r'<link\s[^>]*fonts\.(googleapis|gstatic)[^>]*>','',t,flags=re.S);assert "googleapis" not in t
             assert t.count("</body>")==1;t=t.replace("</body>",'<script src="/nfc/tag.js" defer></script></body>')      # button "Write to tag"
+            assert t.count("</head>")==1;t=t.replace("</head>","<style>.vesp{font-size:11px;font-weight:500;opacity:.65;white-space:nowrap;margin:4px 0 0 -3px}@media(max-width:420px){.logo{position:relative}.vesp{position:absolute;left:32px;top:calc(50% + 10px);margin:0;font-size:10px;line-height:1}}</style></head>")
             b=t.encode()
         pl.append((s,T[s.rsplit(".",1)[1]],gzip.compress(b,9,mtime=0)))
-assert footer==2 and changed==set(ME),set(ME)-changed
+assert footer==3 and changed==set(ME),set(ME)-changed
 pl.append(("LICENSE.txt","text/plain; charset=utf-8",gzip.compress(open(K+"LICENSE-Spoolman.txt","rb").read(),9,mtime=0)))
 P=["id","manufacturer","name","material","density","weight","spool_weight","spool_type","diameter","color_hex","color_hexes","extruder_temp","bed_temp","finish","multi_color_direction","pattern","translucent","glow"]
 def w(v):return "" if v is None else "1" if v is True else "0" if v is False else ",".join(v) if isinstance(v,list) else f"{v:g}" if isinstance(v,(int,float)) else re.sub(r"[\t\n]"," ",v)
