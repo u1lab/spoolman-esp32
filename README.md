@@ -13,7 +13,7 @@
 - The SpoolmanDB filament catalogue works offline.
 - Scan a spool with your phone and see it on the optional screen.
 
-![An open spool, served by the board](docs/web.png)
+![An open spool, served by the board](docs/web-1.png)
 
 ![A spool with two colours](docs/web-2.png)
 
